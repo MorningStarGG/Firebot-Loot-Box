@@ -1,0 +1,251 @@
+<div class="msgg-loot-page" style="padding:20px">
+    <style>
+        .msgg-loot-page .loot-toolbar {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+
+        .msgg-loot-page .loot-field {
+            margin-bottom: 14px;
+        }
+
+        .msgg-loot-page .loot-actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin: 12px 0;
+        }
+
+        .msgg-loot-page .loot-table {
+            overflow-x: auto;
+        }
+
+        .msgg-loot-page td {
+            vertical-align: middle;
+        }
+    </style>
+    <div class="loot-toolbar">
+        <h2 style="margin:0">Loot Boxes</h2>
+        <select class="form-control" style="flex:1;min-width:220px;width:auto" ng-model="selectedId"
+            ng-change="selectBox()" ng-disabled="busy" aria-label="Select loot box">
+            <option value="">Select a loot box</option>
+            <option ng-repeat="box in boxes track by box.id" value="{{box.id}}">{{box.displayName}} · {{box.available}}
+                available rewards</option>
+        </select>
+        <button class="btn btn-primary" ng-click="newBox()" ng-disabled="busy">New Loot Box</button>
+        <button class="btn btn-default" ng-click="selectTab('Templates')">Templates</button>
+        <button class="btn btn-default" ng-click="refresh()">Refresh</button>
+    </div>
+    <div class="alert alert-danger" role="alert" ng-if="lootError">{{lootError}}</div>
+    <div class="alert alert-info" role="status" ng-if="notice">{{notice}}</div>
+    <div ng-if="selected" class="loot-toolbar">
+        <strong>{{selected.displayName}}</strong><span>{{selected.rewardCount}} rewards · {{selected.totalOpens}}
+            opens</span><small>{{selected.id}}</small>
+        <button class="btn btn-primary" ng-click="openBox()" ng-disabled="busy || !selected.available">Open Loot
+            Box</button>
+        <button class="btn btn-default" ng-click="toggleMore()" aria-controls="msgg-loot-more-actions"
+            aria-expanded="{{!!more}}">More</button>
+        <span ng-if="selected.lastSelected">Last reward: {{selected.lastSelected}}</span>
+    </div>
+    <div id="msgg-loot-more-actions" ng-if="more && selected" class="well loot-actions">
+        <button class="btn btn-warning" ng-click="resetBox()" ng-disabled="busy">Reset Wins & Stock</button>
+        <button class="btn btn-danger" ng-click="removeBox()" ng-disabled="busy">Remove Loot Box</button>
+    </div>
+    <div class="loot-actions"><button class="btn btn-default" ng-repeat="name in ['Inventory','Configuration']"
+            ng-class="{active:tab===name}" ng-click="selectTab(name)">{{name}}</button></div>
+    <p ng-if="configurationLoading" role="status">Loading loot box...</p>
+    <div class="well" ng-if="!draft && !configurationLoading && tab!=='Templates'">Select a loot box or choose New Loot
+        Box to get started.</div>
+
+    <section ng-if="tab==='Inventory' && draft">
+        <p ng-if="state.applied" role="status">Imported rewards are staged in the configuration draft. Save
+            Configuration to apply them.</p>
+        <div class="loot-actions">
+            <button class="btn btn-primary" ng-click="editReward()" ng-disabled="busy">Add Reward</button>
+            <label class="btn btn-default" style="margin:0">Import Rewards<input type="file"
+                    accept=".json,application/json" style="display:none" msgg-loot-file
+                    on-loot-file="rewardFile(text,fileError)" aria-label="Import reward JSON file" /></label>
+        </div>
+        <div ng-if="rewardEditor" class="well">
+            <h4>{{rewardEditor.original?'Edit Reward':'Add Reward'}}</h4>
+            <msgg-loot-reward-fields item="rewardEditor.reward"></msgg-loot-reward-fields>
+            <div class="loot-actions"><button class="btn btn-primary" ng-click="saveReward()" ng-disabled="busy">Save
+                    Reward</button><button class="btn btn-default" ng-click="cancelReward()">Cancel</button></div>
+        </div>
+        <div ng-if="stockEditor" class="well">
+            <h4>Adjust Stock: {{stockEditor.row.label}}</h4>
+            <div class="row">
+                <div class="col-md-6 loot-field"><label>Operation</label><select class="form-control"
+                        ng-model="stockEditor.operation" aria-label="Stock operation">
+                        <option value="add">Add</option>
+                        <option value="subtract">Subtract</option>
+                    </select></div>
+                <div class="col-md-6 loot-field"><label>Amount</label><input type="number" class="form-control" min="1"
+                        step="1" ng-model="stockEditor.amount" aria-label="Stock amount" /></div>
+            </div>
+            <div class="loot-actions"><button class="btn btn-primary" ng-click="saveStock()" ng-disabled="busy">Apply
+                    Stock Change</button><button class="btn btn-default"
+                    ng-click="closePanel('stockEditor')">Cancel</button></div>
+        </div>
+        <input class="form-control loot-field" ng-model="panes.inventory.search" ng-model-options="{debounce:250}"
+            ng-change="loadRows('inventory',true)" placeholder="Search rewards" aria-label="Search inventory" />
+        <div class="loot-table">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Reward</th>
+                        <th>Value</th>
+                        <th>Weight</th>
+                        <th>Wins</th>
+                        <th>Max Wins</th>
+                        <th>Remaining</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr ng-repeat="row in panes.inventory.rows track by row.id">
+                        <td><strong>{{row.label || row.id}}</strong>
+                            <div>{{row.subtitle}}</div><small>{{row.id}}</small>
+                        </td>
+                        <td>{{row.value}}</td>
+                        <td>{{row.weight}}</td>
+                        <td>{{row.wins || 0}}</td>
+                        <td>{{row.maxWins===null?'Unlimited':row.maxWins}}</td>
+                        <td>{{row.maxWins===null?'Unlimited':(row.remaining===undefined?row.maxWins:row.remaining)}}
+                        </td>
+                        <td>
+                            <div class="loot-actions"><button class="btn btn-default btn-sm" ng-click="editReward(row)"
+                                    ng-disabled="busy || panes.inventory.loading">Edit</button><button
+                                    class="btn btn-default btn-sm" ng-if="selectedId" ng-click="adjustStock(row)"
+                                    ng-disabled="busy || panes.inventory.loading || row.maxWins===null">Stock</button><button
+                                    class="btn btn-danger btn-sm" ng-click="removeReward(row)"
+                                    ng-disabled="busy || panes.inventory.loading">Remove</button></div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="loot-actions"><button class="btn btn-default"
+                ng-disabled="panes.inventory.page<=1 || panes.inventory.loading"
+                ng-click="panes.inventory.page=panes.inventory.page-1;loadRows('inventory')">Previous</button><span
+                role="status">{{panes.inventory.page}} / {{panes.inventory.pages}} · {{panes.inventory.total || 0}}
+                rewards</span><button class="btn btn-default"
+                ng-disabled="panes.inventory.page>=panes.inventory.pages || panes.inventory.loading"
+                ng-click="panes.inventory.page=panes.inventory.page+1;loadRows('inventory')">Next</button></div>
+    </section>
+
+    <section ng-if="tab==='Configuration' && draft">
+        <div class="loot-actions"><button class="btn btn-primary" ng-click="save()"
+                ng-disabled="busy">{{selectedId?'Save Configuration':'Create Loot Box'}}</button><button
+                class="btn btn-default" ng-click="saveAsTemplate()" ng-disabled="busy">Save Draft as
+                Template</button><button class="btn btn-default" ng-if="selectedId" ng-click="reloadConfiguration()"
+                ng-disabled="busy">Reload Stored Configuration</button></div>
+        <msgg-loot-configuration ng-repeat="model in [draft] track by $id(model)" model="model" context="page"
+            lock-identity="!!selectedId"></msgg-loot-configuration>
+    </section>
+
+    <section ng-if="preview" class="well">
+        <h4>Preview {{previewTarget?'for '+selected.displayName:'for a New Loot Box'}}</h4>
+        <p>{{preview.changes.length}} rewards to add or update, {{preview.kept}} other rewards kept. Recorded wins stay
+            unchanged.</p>
+        <div ng-repeat="field in preview.settings track by field.name">{{field.name}}: {{field.before}} →
+            {{field.after}}</div>
+        <div ng-repeat="row in preview.changes | limitTo:50 track by row.id">{{row.action}}: {{row.label || row.id}}
+        </div>
+        <p ng-if="preview.changes.length>50">Showing the first 50 reward changes.</p>
+        <div class="loot-actions"><button class="btn btn-primary" ng-click="usePreview()" ng-disabled="busy">Apply to
+                Draft</button><button class="btn btn-default" ng-click="closePanel('preview')">Cancel</button></div>
+    </section>
+
+    <section ng-if="tab==='Templates'">
+        <div class="loot-actions"><button class="btn btn-primary" ng-click="editTemplate()" ng-disabled="busy">New
+                Template</button><button class="btn btn-default" ng-click="exportSelected()" ng-disabled="busy">Export
+                Selected</button><button class="btn btn-default" ng-click="clearTemplateSelection()">Clear
+                Selection</button><button class="btn btn-default" ng-click="exportTemplates()" ng-disabled="busy">Export
+                Library</button><label class="btn btn-default" style="margin:0">Import Files<input type="file"
+                    accept=".json,application/json" style="display:none" msgg-loot-file
+                    on-loot-file="importFile(text,fileError)" aria-label="Import loot box template file" /></label>
+        </div>
+        <div class="well" ng-if="libraryDraft">
+            <div class="loot-field"><label>Template Name</label><input class="form-control" ng-model="libraryDraft.name"
+                    aria-label="Template name" /></div>
+            <div class="loot-field"><label>Description</label><input class="form-control"
+                    ng-model="libraryDraft.description" aria-label="Template description" /></div>
+            <div class="loot-actions"><button class="btn btn-primary" ng-click="saveLibraryTemplate()"
+                    ng-disabled="busy">Save Template</button><button class="btn btn-default"
+                    ng-click="closePanel('libraryDraft')">Cancel</button></div>
+            <msgg-loot-configuration ng-repeat="model in [libraryDraft.configuration] track by $id(model)" model="model"
+                context="template" lock-identity="true"></msgg-loot-configuration>
+        </div>
+        <div class="well" ng-if="importDraft">
+            <h4>Review File Import</h4>
+            <div ng-repeat="choice in importDraft.choices track by choice.index" class="loot-field">
+                <strong>{{choice.name}}</strong> · {{choice.rewards}} rewards · {{choice.images}} images
+                <div class="row">
+                    <div class="col-md-6"><label>Import Action</label><select class="form-control"
+                            ng-model="choice.action" aria-label="Import action for {{choice.name}}">
+                            <option value="keep">Keep Both</option>
+                            <option value="replace">Replace</option>
+                            <option value="skip">Skip</option>
+                        </select></div>
+                    <div class="col-md-6" ng-if="choice.action==='replace'"><label>Replace Template</label><select
+                            class="form-control" ng-model="choice.targetId"
+                            ng-options="row.id as row.name for row in replacementTargets(choice)"
+                            ng-change="chooseReplacement(choice)" aria-label="Replacement template for {{choice.name}}">
+                            <option value="">Select a template</option>
+                        </select></div>
+                </div>
+            </div>
+            <div class="loot-actions"><button class="btn btn-primary" ng-click="commitImport()"
+                    ng-disabled="busy">Import Templates</button><button class="btn btn-default"
+                    ng-click="closePanel('importDraft')">Cancel</button></div>
+        </div>
+        <input class="form-control loot-field" ng-model="panes.templates.search" ng-model-options="{debounce:250}"
+            ng-change="loadRows('templates',true)" placeholder="Search templates"
+            aria-label="Search template library" />
+        <div class="loot-table">
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th><span class="sr-only">Select</span></th>
+                        <th>Template</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr ng-repeat="row in panes.templates.rows track by row.id">
+                        <td><input type="checkbox" ng-model="selectedTemplates[row.id]"
+                                aria-label="Select template {{row.name}}" /></td>
+                        <td><strong>{{row.name}}</strong>
+                            <div>{{row.description}}</div>
+                        </td>
+                        <td>
+                            <div class="loot-actions"><button class="btn btn-primary btn-sm"
+                                    ng-click="previewTemplate(row,false)" ng-disabled="busy">Preview for New
+                                    Box</button><button class="btn btn-default btn-sm" ng-if="selectedId"
+                                    ng-click="previewTemplate(row,true)" ng-disabled="busy">Preview for Selected
+                                    Box</button><button class="btn btn-default btn-sm" ng-click="editTemplate(row)"
+                                    ng-disabled="busy">Edit</button><button class="btn btn-default btn-sm"
+                                    ng-click="templateAction(row,'duplicate')"
+                                    ng-disabled="busy">Duplicate</button><button class="btn btn-default btn-sm"
+                                    ng-click="templateAction(row,'rename')" ng-disabled="busy">Rename</button><button
+                                    class="btn btn-default btn-sm" ng-click="exportTemplates([row.id])"
+                                    ng-disabled="busy">Export</button><button class="btn btn-danger btn-sm"
+                                    ng-click="templateAction(row,'delete')" ng-disabled="busy">Delete</button></div>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+        <div class="loot-actions"><button class="btn btn-default"
+                ng-disabled="panes.templates.page<=1 || panes.templates.loading"
+                ng-click="panes.templates.page=panes.templates.page-1;loadRows('templates')">Previous</button><span
+                role="status">{{panes.templates.page}} / {{panes.templates.pages}} · {{panes.templates.total || 0}}
+                templates</span><button class="btn btn-default"
+                ng-disabled="panes.templates.page>=panes.templates.pages || panes.templates.loading"
+                ng-click="panes.templates.page=panes.templates.page+1;loadRows('templates')">Next</button></div>
+    </section>
+</div>

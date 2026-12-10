@@ -1,0 +1,25 @@
+{
+  "minimumFirebotVersion": {
+    "major": 5,
+    "minor": 67,
+    "patch": 0
+  },
+  "icon": {
+    "type": "font-awesome",
+    "name": "fa-box-open",
+    "color": "#ff54d7"
+  },
+  "category": "overlays",
+  "features": [
+    "effects",
+    "variables",
+    "events",
+    "ui-extensions"
+  ],
+  "tags": [
+    "loot-box",
+    "rewards",
+    "overlays"
+  ],
+  "repo": "https://github.com/MorningStarGG/Firebot-Loot-Box"
+}

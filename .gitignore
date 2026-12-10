@@ -1,5 +1,7 @@
 # Project
 dist/
+release/
+src/overlay/generated-fonts.ts
 
 # Logs
 logs

@@ -1,8 +1,22 @@
+<div ng-if="!configurationContext" style="margin-bottom: 12px">
+    <button type="button" class="btn btn-default"
+        ng-click="templatePicker.open=!templatePicker.open; templatePicker.open && loadTemplateChoices()">Load
+        Template</button>
+    <div ng-if="templatePicker.open" class="well" style="margin-top: 10px">
+        <input class="form-control" ng-model="templatePicker.search"
+            ng-change="templatePicker.page=1;loadTemplateChoices()" ng-model-options="{debounce:250}"
+            placeholder="Search templates" aria-label="Search loot box templates" />
+        <div ng-repeat="entry in templatePicker.rows track by entry.id" style="margin-top:8px"><button type="button"
+                class="btn btn-default" ng-click="copyTemplate(entry.id)">{{entry.name}}</button></div>
+        <div style="margin-top:10px"><button type="button" class="btn btn-default" ng-disabled="templatePicker.page<=1"
+                ng-click="templatePicker.page=templatePicker.page-1;loadTemplateChoices()">Previous</button>
+            {{templatePicker.page}} / {{templatePicker.pages || 1}} <button type="button" class="btn btn-default"
+                ng-disabled="templatePicker.page>=templatePicker.pages"
+                ng-click="templatePicker.page=templatePicker.page+1;loadTemplateChoices()">Next</button></div>
+    </div>
+</div>
+<div ng-if="lootError" class="alert alert-danger" role="alert" style="margin-bottom:15px">{{lootError}}</div>
 <style>
-    .effect-setting-content {
-        margin-bottom: -10px;
-    }
-
     .msgg-editor-shell {
         margin-top: 10px;
     }
@@ -85,13 +99,13 @@
         </button>
         <div id="msgg-basic-panel" class="msgg-accordion-body" ng-if="isSectionOpen('basic')" role="region"
             aria-labelledby="msgg-basic-toggle">
-            <firebot-input input-title="Loot Box ID" model="effect.lootBoxId" placeholder="example_loot_box"
-                aria-label="Set unique loot box id"></firebot-input>
+            <firebot-input input-title="Loot Box ID" model="effect.lootBoxId" ng-if="!lockIdentity"
+                placeholder="example_loot_box" aria-label="Set unique loot box id"></firebot-input>
             <div class="effect-info alert alert-info" role="alert" style="margin: 10px 0;">
                 Use letters, numbers, hyphens, or underscores. This ID links the overlay to the Loot Box Manager.
             </div>
-            <firebot-input input-title="Display Name (optional)" model="effect.lootBoxDisplayName"
-                style="margin-bottom: 10px;" placeholder="Treasure Chest"
+            <firebot-input ng-if="configurationContext !== 'template'" input-title="Display Name (optional)"
+                model="effect.lootBoxDisplayName" style="margin-bottom: 10px;" placeholder="Treasure Chest"
                 aria-label="Set loot box display name"></firebot-input>
 
 
@@ -133,13 +147,14 @@
                 </label>
             </div>
 
-            <label style="font-weight:600;">Loot Items Source</label>
-            <firebot-radios style="margin-bottom: 10px;" options="{ list: 'List', file: 'File', variable: 'Variable' }"
-                model="effect.fileOrList" inline="true" aria-label="Select loot items input mode"></firebot-radios>
+            <label ng-if="!configurationContext" style="font-weight:600;">Loot Items Source</label>
+            <firebot-radios ng-if="!configurationContext" style="margin-bottom: 10px;"
+                options="{ list: 'List', file: 'File', variable: 'Variable' }" model="effect.fileOrList" inline="true"
+                aria-label="Select loot items input mode"></firebot-radios>
         </div>
     </div>
 
-    <div class="msgg-accordion-section">
+    <div class="msgg-accordion-section" ng-if="configurationContext !== 'page'">
         <button type="button" id="msgg-items-toggle" class="msgg-accordion-header"
             ng-class="{ active: isSectionOpen('items') }" ng-click="setOpenSection('items')"
             aria-label="Loot item settings" aria-controls="msgg-items-panel"
@@ -150,14 +165,17 @@
         <div id="msgg-items-panel" class="msgg-accordion-body" ng-if="isSectionOpen('items')" role="region"
             aria-labelledby="msgg-items-toggle">
             <div ng-if="effect.fileOrList === 'list'">
-                <div ng-repeat="item in effect.EventData.props.items track by $index" class="msgg-item-row">
-                    <button type="button" id="msgg-item-toggle-{{$index}}" class="msgg-item-summary"
-                        ng-class="{ active: isItemExpanded($index) }" ng-click="toggleItemAtIndex($index)"
-                        aria-controls="msgg-item-editor-{{$index}}"
-                        ng-attr-aria-expanded="{{isItemExpanded($index) ? 'true' : 'false'}}"
-                        ng-attr-aria-label="Loot item editor for {{item.label || ('item ' + ($index + 1))}}">
+                <div ng-repeat="item in effect.EventData.props.items | limitTo:50:editor.itemOffset track by $index"
+                    class="msgg-item-row">
+                    <button type="button" id="msgg-item-toggle-{{$index + editor.itemOffset}}" class="msgg-item-summary"
+                        ng-class="{ active: isItemExpanded($index + editor.itemOffset) }"
+                        ng-click="toggleItemAtIndex($index + editor.itemOffset)"
+                        aria-controls="msgg-item-editor-{{$index + editor.itemOffset}}"
+                        ng-attr-aria-expanded="{{isItemExpanded($index + editor.itemOffset) ? 'true' : 'false'}}"
+                        ng-attr-aria-label="Loot item editor for {{item.label || ('item ' + ($index + editor.itemOffset + 1))}}">
                         <span>
-                            <span class="msgg-item-title">{{item.label || ('Item ' + ($index + 1))}}</span>
+                            <span class="msgg-item-title">{{item.label || ('Item ' + ($index + editor.itemOffset +
+                                1))}}</span>
                             <span class="msgg-item-meta">
                                 {{item.subtitle || 'No subtitle'}} | Weight {{item.weight || 1}} |
                                 {{item.maxWins === null || item.maxWins === undefined || item.maxWins === '' ?
@@ -165,65 +183,35 @@
                             </span>
                         </span>
                         <span>
-                            <i class="far" ng-class="isItemExpanded($index) ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
+                            <i class="far"
+                                ng-class="isItemExpanded($index + editor.itemOffset) ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
                         </span>
                     </button>
 
-                    <div id="msgg-item-editor-{{$index}}" class="msgg-item-editor" ng-if="isItemExpanded($index)"
-                        role="region" aria-labelledby="msgg-item-toggle-{{$index}}">
+                    <div id="msgg-item-editor-{{$index + editor.itemOffset}}" class="msgg-item-editor"
+                        ng-if="isItemExpanded($index + editor.itemOffset)" role="region"
+                        aria-labelledby="msgg-item-toggle-{{$index + editor.itemOffset}}">
                         <div style="display: flex; justify-content: flex-end; margin-bottom: 10px;">
                             <button type="button" class="btn btn-danger btn-sm"
-                                ng-click="removeLootBoxItemAtIndex($index); $event.stopPropagation();"
-                                aria-label="Remove item {{$index + 1}}">
+                                ng-click="removeLootBoxItemAtIndex($index + editor.itemOffset); $event.stopPropagation();"
+                                aria-label="Remove item {{$index + editor.itemOffset + 1}}">
                                 <i class="far fa-trash-alt"></i> Remove
                             </button>
                         </div>
 
-                        <firebot-input input-title="Label" style="margin-bottom: 10px;" model="item.label"
-                            placeholder="Name shown on reveal" aria-label="Enter item label"></firebot-input>
-                        <firebot-input input-title="Subtitle" style="margin-bottom: 10px;" model="item.subtitle"
-                            placeholder="Rarity tag or flavour text" aria-label="Enter item subtitle">
-                        </firebot-input>
-                        <firebot-input input-title="Value" style="margin-bottom: 10px;" model="item.value"
-                            placeholder="Command output or reward value" aria-label="Enter item value">
-                        </firebot-input>
-
-                        <div class="row">
-                            <div class="col-md-6">
-                                <firebot-input input-title="Weight" model="item.weight"
-                                    placeholder="Higher = more likely" aria-label="Enter item weight">
-                                </firebot-input>
-                            </div>
-                            <div class="col-md-6">
-                                <firebot-input input-title="Max Wins" type="number" model="item.maxWins"
-                                    placeholder="Leave blank for unlimited"
-                                    aria-label="Set maximum wins allowed for this item">
-                                </firebot-input>
-                                <div style="font-size: 12px; color: #bbbbbb;">
-                                    Leave blank for unlimited stock.
-                                </div>
-                            </div>
-                        </div>
-                        <div style="margin-bottom: 10px;">
-                            <color-picker-input model="item.accentColor" label="Item accent"
-                                aria-label="Select item accent color"></color-picker-input>
-                        </div>
-                        <div style="margin-bottom: 10px;">
-                            <firebot-radios options="{ url: 'Image URL', local: 'Local file' }" model="item.imageMode"
-                                inline="true" aria-label="Select image input mode">
-                            </firebot-radios>
-                        </div>
-                        <div ng-if="item.imageMode === 'url'" style="margin-bottom: 10px;">
-                            <firebot-input input-title="Image URL" model="item.imageUrl" placeholder="https://..."
-                                aria-label="Enter image URL"></firebot-input>
-                        </div>
-                        <div ng-if="item.imageMode === 'local'">
-                            <file-chooser model="item.imageFile"
-                                options="{ filters: [ { name:'Image', extensions:['png','jpg','jpeg','gif','webp','svg'] } ] }"
-                                aria-label="Select local image file">
-                            </file-chooser>
-                        </div>
+                        <msgg-loot-reward-fields item="item"></msgg-loot-reward-fields>
                     </div>
+                </div>
+                <div style="display:flex;align-items:center;gap:10px;margin:12px 0"
+                    ng-if="effect.EventData.props.items.length>50">
+                    <button type="button" class="btn btn-default" ng-disabled="editor.itemOffset===0"
+                        ng-click="editor.itemOffset=editor.itemOffset-50">Previous</button>
+                    <span>{{editor.itemOffset+1}}-{{(editor.itemOffset+50
+                        <effect.EventData.props.items.length?editor.itemOffset+50:effect.EventData.props.items.length)}}
+                            of {{effect.EventData.props.items.length}} rewards</span>
+                            <button type="button" class="btn btn-default"
+                                ng-disabled="editor.itemOffset+50>=effect.EventData.props.items.length"
+                                ng-click="editor.itemOffset=editor.itemOffset+50">Next</button>
                 </div>
                 <div style="margin-top: 10px;">
                     <button type="button" class="btn btn-primary" ng-click="addLootBoxItem()"
@@ -257,9 +245,8 @@
 
     <div class="msgg-accordion-section">
         <button type="button" id="msgg-style-toggle" class="msgg-accordion-header"
-            ng-class="{ active: isSectionOpen('style') }" ng-click="setOpenSection('style')"
-            aria-label="Style settings" aria-controls="msgg-style-panel"
-            ng-attr-aria-expanded="{{isSectionOpen('style') ? 'true' : 'false'}}">
+            ng-class="{ active: isSectionOpen('style') }" ng-click="setOpenSection('style')" aria-label="Style settings"
+            aria-controls="msgg-style-panel" ng-attr-aria-expanded="{{isSectionOpen('style') ? 'true' : 'false'}}">
             <span>Style</span>
             <i class="far" ng-class="isSectionOpen('style') ? 'fa-chevron-up' : 'fa-chevron-down'"></i>
         </button>
@@ -359,12 +346,8 @@
                 </div>
             </div>
 
-            <div class="input-group" style="margin-bottom: 10px; margin-top: 15px;">
-                <span class="input-group-addon" id="fontFamilyLabel">Headline font</span>
-                <select class="form-control" ng-model="effect.EventData.props.fontFamily"
-                    ng-options="font as font for font in fontOptions" aria-labelledby="fontFamilyLabel">
-                </select>
-            </div>
+            <msgg-loot-font-select model="effect.EventData.props.fontFamily"
+                style="display:block;margin-bottom:10px;margin-top:15px"></msgg-loot-font-select>
             <label class="control-fb control--checkbox" aria-label="Toggle background visibility">
                 Hide overlay background
                 <input type="checkbox" ng-model="effect.EventData.props.hideBackground">
@@ -383,8 +366,9 @@
         </button>
         <div id="msgg-overlay-panel" class="msgg-accordion-body" ng-if="isSectionOpen('overlay')" role="region"
             aria-labelledby="msgg-overlay-toggle">
-            <eos-overlay-position effect="effect" pad-top="true"></eos-overlay-position>
-            <eos-overlay-instance effect="effect" pad-top="true"></eos-overlay-instance>
+            <eos-overlay-position ng-if="!configurationContext" effect="effect" pad-top="true"></eos-overlay-position>
+            <eos-overlay-instance ng-if="configurationContext !== 'template'" effect="effect"
+                pad-top="true"></eos-overlay-instance>
             <div class="effect-info alert alert-warning" role="alert">
                 This effect requires the Firebot overlay to be loaded in your broadcasting software.
                 <a href ng-click="showOverlayInfoModal()" style="text-decoration:underline"

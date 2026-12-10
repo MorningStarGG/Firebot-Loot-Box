@@ -1,10 +1,8 @@
 # Advanced Loot Box System for Firebot
 
-A comprehensive and feature-rich loot box system for Firebot, designed to provide cinematic, game-inspired reveals with full inventory management and persistent storage.
+A comprehensive and feature-rich loot box system for **Firebot**, designed to provide cinematic, game-inspired reveals with full inventory management and persistent storage.
 
 ## Features
-
-### Core Functionality
 
 ### Loot Box Creation & Management
 - Create loot boxes with multiple prize items
@@ -46,6 +44,46 @@ A comprehensive and feature-rich loot box system for Firebot, designed to provid
 - Remaining stock calculation
 - Last won timestamp
 
+## Management UI
+
+### Loot Box Management Page
+
+- Open **Loot Boxes** in the firebot sidebar to manage loot boxes
+- Top toolbar with a loot box selector, **New Loot Box**, **Templates**, and **Refresh**
+- **Inventory**: Search rewards, add or edit items, adjust stock, and import reward JSON files
+- **Configuration**: Edit the shared **Basic**, **Style**, and **Overlay** settings
+- **Open Loot Box** uses the same draw, events, and reveal as the Manager effect, it consumes real stock
+- **More** contains **Reset Wins & Stock** and **Remove Loot Box**
+- New boxes start with an empty inventory, creating or saving a box does not draw a reward
+- Remembers the last selected box in each profile and preserves unsaved drafts during refreshes and tab changes
+- Sections load as needed, and inventory and library tables use paged searches
+- Shows reward wins, remaining stock, total opens, and the last selected reward, a complete winner-history log is not stored
+
+## Template Library
+
+### Reusable Loot Box Setups
+
+- Save a configuration draft and its rewards with **Save Draft as Template**
+- Create, edit, duplicate, rename, preview, and delete library templates
+- Preview templates for a new box or the selected box, then **Apply to Draft** before saving
+- Applying to an existing box adds or updates rewards by ID and keeps other rewards and recorded wins
+- The existing box keeps its ID, display name, and overlay instance
+- **Load Template** in the Create effect copies settings once, later library changes do not alter saved effects
+- Templates contain settings and configured reward limits, excluding recorded wins, remaining stock, draw state, and overlay-instance assignments
+- Loading a template does not create or open a box
+
+## Import & Export
+
+### Shareable Template Files
+
+- **Export Selected** or **Export Library** downloads shareable JSON files
+- **Import Files** previews the contents and offers **Keep Both**, **Replace**, or **Skip** before importing
+- Local reward images are included in exported files and stored with imported templates, image URLs remain URLs
+- Limits: 500 templates per file, 50 MiB per JSON file, and 20 MiB per embedded image
+- Imports update the library only, stored boxes do not change or open
+- Existing reward-array JSON files remain supported through **Inventory > Import Rewards**, with a preview before applying
+- See [management and template guidance](docs/MANAGEMENT-UI.md) for workflows, stock behavior, and storage details
+
 ## Display Features
 
 ### Visual Customization
@@ -59,13 +97,18 @@ A comprehensive and feature-rich loot box system for Firebot, designed to provid
 - Custom popup background, border, glow, and shine colors
 - Custom gift box body, lid, border, band, icon, and shine colors
 - Custom item shadow color
-- Custom font family selection:
+- Font family selection:
   - Montserrat (default)
   - Orbitron
   - Poppins
   - Rajdhani
   - Russo One
   - Work Sans
+  - **Custom Font…** opens Firebot's font picker for imported and system fonts. This is available in Create, Manager, the Loot Boxes page, and template editing.
+
+Import your own `.ttf`, `.otf`, `.woff`, or `.woff2` file using Firebot's **Manage Fonts** feature, then select it under **Custom Font…**. Imported fonts are served to the overlay, system fonts must be installed on the computer running OBS or the overlay browser. Importing through Firebot is recommended when OBS runs on another computer.
+
+The reveal waits up to two seconds for a custom font before starting its animation. If loading fails or times out, that reveal uses bundled Montserrat and keeps the saved font selection for the next opening. Templates share the selection, not the font file, recipients import the matching font separately.
 
 ### Timing Controls
 - **Build-up Delay** - Animation time before reveal (milliseconds)
@@ -77,7 +120,7 @@ A comprehensive and feature-rich loot box system for Firebot, designed to provid
 - Custom positioning support
 - Overlay instance support
 
-## UI Elements
+## Overlay UI Elements
 
 ### Real-time UI Features
 - Live inventory updates
@@ -92,10 +135,11 @@ A comprehensive and feature-rich loot box system for Firebot, designed to provid
 - Automatic ID sanitization (converts to lowercase with hyphens)
 
 ### Inventory Snapshot Table
-Shows real-time data:
+Searchable snapshot with 50 items per page:
+
 - Item names
 - Current wins
-- Remaining stock (∞ for unlimited)
+- Remaining stock, including unlimited rewards
 - Max wins limit
 
 ### Animations
@@ -123,7 +167,7 @@ The system includes cinematic animations for:
 ## Technical Features
 
 ### Data Management
-- SQLite database storage (db/lootbox.db)
+- Atomic JSON database storage in the installed plugin's storage folder (`lootbox.db`)
 - Automatic data persistence
 - Win history tracking
 - Item history tracking
@@ -155,7 +199,7 @@ The Advanced Loot Box Manager provides:
 - **Loot Box Opened** - Triggered when a box is opened and item selected
   - Metadata: lootBoxId, lootBoxName, itemId, itemLabel, itemValue, itemSubtitle, wins, remaining, maxWins, weight, totalOpens
   
-- **Loot Box Item Won** - Triggered when item is successfully won (after reveal)
+- **Loot Box Item Won** - Triggered when the selected prize is completed, before the visual reveal.
   - Metadata: All opened metadata plus isFirstWin flag
   
 - **Loot Box Empty** - Triggered when trying to open with no available items
@@ -267,6 +311,15 @@ Returns information about the most recent selection.
 
 ## Usage
 
+### Using the Management Page
+
+1. Open **Loot Boxes** in the firebot sidebar and select a box or choose **New Loot Box**.
+2. Use **Configuration** for appearance, timing, draw mode, and overlay instance. Use **Inventory** for rewards and stock.
+3. Choose **Create Loot Box** or **Save Configuration** to save the configuration draft. Inventory edits on existing boxes save through their own action buttons.
+4. Use **Open Loot Box** when ready to draw and reveal a reward. Saving configuration or applying a template does not open the box.
+
+Saved Create effects remain reusable actions: running one reapplies its own settings and imports. Page edits do not rewrite those saved effects. Use **Load Template** in the effect editor to copy a library setup into an effect.
+
 ### Creating a Loot Box
 1. Add the "Advanced Loot Box" effect to any effect list
 2. Configure the loot box identity:
@@ -286,6 +339,7 @@ Returns information about the most recent selection.
    - Import from JSON file
    - Use a variable for dynamic content
 6. Configure positioning and overlay instance
+7. Run the effect once to save the box and its items. Creation does not require a pending selection.
 
 ### Managing a Loot Box
 1. Add the "Advanced Loot Box Manager" effect
@@ -294,7 +348,7 @@ Returns information about the most recent selection.
    - **Manual Mode**: Enter loot box ID directly (for commands/variables)
 3. Select the target loot box
 4. Choose an action:
-   - Open (pre-selects winner, run before overlay effect)
+   - Open (selects the winner and displays the reveal)
    - Add/Edit/Remove items
    - Adjust stock or set limits
    - Edit timing settings
@@ -302,15 +356,19 @@ Returns information about the most recent selection.
 5. Configure action-specific settings
 
 ### Opening Workflow
-**Recommended Approach:**
-1. Use Manager effect to "Open Loot Box" - this selects the winner
-2. Winner is stored as a pending selection for 5 minutes
+1. Run the "Advanced Loot Box" effect once to save the box configuration and items.
+2. Use the Manager effect's "Open Loot Box" action to select the winner and display the reveal.
+3. The Manager sends the overlay itself, the main effect does not need to run again for the draw.
 
-**Alternative Approach:**
-Configure items directly in the overlay effect, which will:
-- Sync items to the database
-- Auto-select a winner if no pending selection exists
-- Display the reveal
+Reveals render directly in Firebot's overlay . Each gets its own container and scoped styles, so simultaneous reveals remain independent. Refresh the OBS browser source after updating the plugin to load the shared renderer.
+
+### Inventory and saved actions
+
+- Reopening a saved Manager effect retains its configured action values. A saved action that sets blue remains blue even if the box is currently red. Current inventory/settings can populate summaries and unset fields without replacing saved values or edits in progress.
+- Add creates a distinct reward. Use Edit to modify an existing reward. Imports retain explicit IDs and merge into existing inventory, omitted rewards remain stored.
+- Configuration changes preserve recorded wins. Lowering Max Wins below the current win count leaves those wins intact and makes remaining stock zero. Explicit Reset clears item wins and recent draw state while retaining the box's cumulative Total Opens.
+- Blank Max Wins means unlimited, zero means unavailable. Stock counts must be nonnegative integers and weights must be positive finite numbers. Failed imports leave stored inventory unchanged.
+- Draws commit inventory before firing the existing events. A missing overlay or image does not silently reroll or refund an already committed prize.
 
 ### Tips and Best Practices
 1. Use descriptive loot box IDs for easier management
@@ -323,48 +381,32 @@ Configure items directly in the overlay effect, which will:
 8. Use subtitle field for rarity tags (Epic, Legendary, etc.)
 
 ### Known Limitations
-- Pending selections expire after 5 minutes of inactivity
+- Pending selections expire five minutes after selection
 - Maximum items limited by display space and memory
 - Some animations may impact performance on lower-end systems
 - Local image files must be accessible to Firebot
 
 ## Installation
 
-### Script Installation
-1. Download the script files or build from source (see Building section)
-2. **Place the Script in Firebot Scripts Folder**
-   - In Firebot, navigate to **Settings > Scripts > Manage Startup Scripts**
-   - Click **Add New Script**
-   - In the blue notification bar, click the link labeled **scripts folder**
-   - Copy the downloaded script into this folder
-   - Hit the **refresh button** beside the **Select script** dropdown
-   - Select **MSGG-LootBox.js** from the dropdown menu
-   - Click **Save**
-3. The script will add two new effects:
-   - Advanced Loot Box (overlay effect)
-   - Advanced Loot Box Manager (management effect)
-4. The script will also add four new events:
-   - Loot Box Opened
-   - Loot Box Item Won
-   - Loot Box Empty
-   - Loot Box Item Depleted
-5. Six variables will be registered:
-   - $lootBoxes
-   - $lootBoxInfo
-   - $lootBoxInventory
-   - $lootBoxItem
-   - $lootBoxFind
-   - $lootBoxLastSelection
+### Native plugin installation
+
+1. Use Firebot **5.67 or newer**. Disable/remove the old startup-script registration before enabling the plugin.
+2. Download `MSGG-LootBox.js` from a release, or build it below. Import the file through **Settings > Plugins** and enable it.
+3. Reload Firebot's main window after adding/updating UI extensions, then refresh the Firebot overlay in OBS.
+4. Open **Loot Boxes** in the Firebot sidebar, or use the existing **Advanced Loot Box**, **Advanced Loot Box Manager** effects.
+
+- Disable the legacy startup script before enabling the plugin, existing effect IDs and variable handles remain supported
+- Read [Upgrading and using v2.0](docs/UPGRADING.md) for migration information.
+- See [CHANGELOG.md](CHANGELOG.md) for the release changes
 
 ### Building
-
 1. Clone the repository:
 ```
 git clone https://github.com/MorningStarGG/Firebot-Loot-Box.git
 ```
 2. Install dependencies:
 ```
-npm install
+npm ci
 ```
 3. Build the script:
 ```
@@ -422,7 +464,7 @@ When supplying items via file or variable, provide an array with the following s
 
 ### Database Maintenance
 - Database grows with usage (wins, timestamps, etc.)
-- Periodically backup db/lootbox.db
+- Periodically back up the installed plugin's storage folder, including `lootbox.db` and its migration backups
 - Consider resetting or removing loot boxes that are no longer used
 - Monitor database size if running long-term
 
@@ -449,13 +491,13 @@ When supplying items via file or variable, provide an array with the following s
 4. Verify resource token generation is working (check Firebot logs)
 
 #### Database Issues
-1. Check that db/lootbox.db is being created in scripts directory
-2. Verify write permissions for the database directory
-3. Check Firebot logs for database errors
-4. If corrupted, delete db/lootbox.db (will reset all loot boxes)
+1. Check the installed plugin's scoped `lootbox.db` using the paths in [migration notes](docs/PLUGIN-MIGRATION.md).
+2. Verify write permissions for that storage folder.
+3. Check Firebot logs for database errors. Malformed data prevents loading instead of silently clearing inventory.
+4. Disable the plugin before restoring a known-good backup. Keep the damaged file for investigation, the original legacy database is not automatically refreshed with later native changes.
 
 ### Requirements
-- Firebot 5.64.0 or higher
+- Firebot 5.67.0 or higher
 
 ### Support
 For issues, questions, or feature requests:
@@ -464,7 +506,7 @@ For issues, questions, or feature requests:
 
 ## License
 
-This script is provided as-is under the GPL-3.0 license. You are free to modify and distribute it according to your needs.
+This script is provided as-is under the GPL-3.0 license. You are free to modify and distribute it according to your needs.Bundled font notices are documented in [third-party notices](docs/THIRD-PARTY-NOTICES.md).
 
 ## Credits
 

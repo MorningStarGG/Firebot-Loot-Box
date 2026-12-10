@@ -1,4 +1,4 @@
-import { ReplaceVariable } from "@crowbartools/firebot-custom-scripts-types/types/modules/replace-variable-manager";
+import type { ReplaceVariable } from '@crowbartools/firebot-types';
 import { lootBoxManager, sanitizeLootBoxId } from "../utility/lootbox-manager";
 import { logger } from "../logger";
 import { LootBoxInventoryItem, LootBoxInventoryView, LootBoxRecord, OptionAliasMap } from "../types/types";
@@ -947,20 +947,20 @@ export const lootBoxFindVariable: ReplaceVariable = {
 
             if (type === "boxes" || type === "box" || type === "lootboxes") {
                 const boxes = await manager.listLootBoxes();
-                
+
                 // Check if user specified search fields (id, name, or both)
                 const searchIdOnly = options.has("searchid") || options.has("id-only");
                 const searchNameOnly = options.has("searchname") || options.has("name-only");
                 const searchBoth = !searchIdOnly && !searchNameOnly;
-                
+
                 // Split query into tokens for multi-word search
                 const queryTokens = query ? query.split(/\s+/).filter(t => t.length > 0) : [];
-                
+
                 let filtered = queryTokens.length > 0
                     ? boxes.filter(box => {
                         const id = box.id.toLowerCase();
                         const name = box.displayName.toLowerCase();
-                        
+
                         // Check if ANY token matches
                         return queryTokens.some(token => {
                             if (searchIdOnly) return id.includes(token);
@@ -969,10 +969,10 @@ export const lootBoxFindVariable: ReplaceVariable = {
                         });
                     })
                     : boxes;
-                
+
                 // Prioritize exact matches - if there's an exact match, only return that
                 if (queryTokens.length > 0 && filtered.length > 1) {
-                    const exactMatch = filtered.find(box => 
+                    const exactMatch = filtered.find(box =>
                         box.id.toLowerCase() === query ||
                         box.displayName.toLowerCase() === query
                     );
@@ -984,7 +984,7 @@ export const lootBoxFindVariable: ReplaceVariable = {
                             const id = box.id.toLowerCase();
                             const name = box.displayName.toLowerCase();
                             let score = 0;
-                            
+
                             // Count how many tokens match in ID vs displayName
                             let idMatches = 0;
                             let nameMatches = 0;
@@ -992,7 +992,7 @@ export const lootBoxFindVariable: ReplaceVariable = {
                             let nameExactMatches = 0;
                             let idStartsMatches = 0;
                             let nameStartsMatches = 0;
-                            
+
                             for (const token of queryTokens) {
                                 // Check ID
                                 if (id === token) {
@@ -1004,7 +1004,7 @@ export const lootBoxFindVariable: ReplaceVariable = {
                                 } else if (id.includes(token)) {
                                     idMatches++;
                                 }
-                                
+
                                 // Check displayName (word boundaries for names)
                                 const nameWords = name.split(/\s+/);
                                 if (name === token) {
@@ -1021,17 +1021,17 @@ export const lootBoxFindVariable: ReplaceVariable = {
                                     nameMatches++;
                                 }
                             }
-                            
+
                             // Determine if this is a TRUE cross-field match
                             // (different tokens matching different fields, not just substrings in both)
-                            const hasTrueCrossFieldMatch = queryTokens.length > 1 && 
-                                ((idExactMatches > 0 && nameExactMatches > 0) || 
-                                 (idExactMatches > 0 && nameStartsMatches > 0) ||
-                                 (idStartsMatches > 0 && nameExactMatches > 0));
-                            
+                            const hasTrueCrossFieldMatch = queryTokens.length > 1 &&
+                                ((idExactMatches > 0 && nameExactMatches > 0) ||
+                                    (idExactMatches > 0 && nameStartsMatches > 0) ||
+                                    (idStartsMatches > 0 && nameExactMatches > 0));
+
                             // Check if it's just substring matches in both fields
                             const hasSubstringInBothFields = idMatches > 0 && nameMatches > 0 && !hasTrueCrossFieldMatch;
-                            
+
                             // Scoring system:
                             // Exact full match (ID or full displayName)
                             if (id === query || name === query) {
@@ -1064,27 +1064,27 @@ export const lootBoxFindVariable: ReplaceVariable = {
                                 score += idMatches * 200;
                                 score += nameMatches * 100;
                             }
-                            
+
                             // Bonus for matching more tokens
                             const totalMatches = Math.max(idMatches, nameMatches);
                             score += totalMatches * 50;
-                            
+
                             // Bonus for shorter matches (more specific)
                             const idLengthDiff = Math.abs(id.length - query.length);
                             const nameLengthDiff = Math.abs(name.length - query.length);
                             const minLengthDiff = Math.min(idLengthDiff, nameLengthDiff);
                             score += Math.max(0, 30 - minLengthDiff);
-                            
+
                             return { box, score };
                         });
-                        
+
                         // Sort by score (highest first)
                         scored.sort((a, b) => b.score - a.score);
-                        
+
                         // If there's a clear winner (significantly higher score), return only that
                         const topScore = scored[0].score;
                         const secondScore = scored[1]?.score || 0;
-                        
+
                         // If top score is at least 50% higher than second, it's a clear winner
                         if (topScore > secondScore * 1.5) {
                             filtered = [scored[0].box];
@@ -1135,7 +1135,7 @@ export const lootBoxFindVariable: ReplaceVariable = {
             if (type === "itemsin" || type === "items-in" || type === "itemin") {
                 const boxId = sanitizeLootBoxId(query);
                 const searchQuery = (params[0] || "").toLowerCase().trim();
-                
+
                 if (!boxId) {
                     return "";
                 }
@@ -1147,7 +1147,7 @@ export const lootBoxFindVariable: ReplaceVariable = {
 
                 // Split search query into tokens for multi-word search
                 const queryTokens = searchQuery ? searchQuery.split(/\s+/).filter(t => t.length > 0) : [];
-                
+
                 let foundItems: Array<{
                     lootBoxId: string;
                     lootBoxName: string;
@@ -1166,16 +1166,16 @@ export const lootBoxFindVariable: ReplaceVariable = {
                         });
                         continue;
                     }
-                    
+
                     const id = item.id.toLowerCase();
                     const label = item.label.toLowerCase();
                     const value = item.value.toLowerCase();
-                    
+
                     // Check if ANY token matches
-                    const matches = queryTokens.some(token => 
+                    const matches = queryTokens.some(token =>
                         id.includes(token) || label.includes(token) || value.includes(token)
                     );
-                    
+
                     if (matches) {
                         foundItems.push({
                             lootBoxId: box.id,
@@ -1193,12 +1193,12 @@ export const lootBoxFindVariable: ReplaceVariable = {
                         const label = item.label.toLowerCase();
                         const value = item.value.toLowerCase();
                         let score = 0;
-                        
+
                         // Count matches in each field
                         let idMatches = 0, labelMatches = 0, valueMatches = 0;
                         let idExactMatches = 0, labelExactMatches = 0, valueExactMatches = 0;
                         let idStartsMatches = 0, labelStartsMatches = 0, valueStartsMatches = 0;
-                        
+
                         for (const token of queryTokens) {
                             // ID matching
                             if (id === token) {
@@ -1210,7 +1210,7 @@ export const lootBoxFindVariable: ReplaceVariable = {
                             } else if (id.includes(token)) {
                                 idMatches++;
                             }
-                            
+
                             // Label matching (word boundaries)
                             const labelWords = label.split(/\s+/);
                             if (label === token) {
@@ -1225,7 +1225,7 @@ export const lootBoxFindVariable: ReplaceVariable = {
                             } else if (label.includes(token)) {
                                 labelMatches++;
                             }
-                            
+
                             // Value matching (word boundaries)
                             const valueWords = value.split(/\s+/);
                             if (value === token) {
@@ -1241,7 +1241,7 @@ export const lootBoxFindVariable: ReplaceVariable = {
                                 valueMatches++;
                             }
                         }
-                        
+
                         // Check for exact match to full query
                         if (id === searchQuery || label === searchQuery || value === searchQuery) {
                             score += 10000;
@@ -1250,13 +1250,13 @@ export const lootBoxFindVariable: ReplaceVariable = {
                             const fieldsWithMatches = [idMatches > 0, labelMatches > 0, valueMatches > 0].filter(Boolean).length;
                             const hasExactMatches = idExactMatches > 0 || labelExactMatches > 0 || valueExactMatches > 0;
                             const hasStartsMatches = idStartsMatches > 0 || labelStartsMatches > 0 || valueStartsMatches > 0;
-                            
+
                             // TRUE cross-field match (exact/starts in multiple fields)
                             const hasTrueCrossField = fieldsWithMatches > 1 && (
-                                (idExactMatches > 0 || idStartsMatches > 0) && 
+                                (idExactMatches > 0 || idStartsMatches > 0) &&
                                 (labelExactMatches > 0 || labelStartsMatches > 0 || valueExactMatches > 0 || valueStartsMatches > 0)
                             );
-                            
+
                             if (hasTrueCrossField) {
                                 score += 5000; // Cross-field bonus
                                 score += idExactMatches * 2000;
@@ -1289,22 +1289,22 @@ export const lootBoxFindVariable: ReplaceVariable = {
                                 score += labelMatches * 120;
                                 score += valueMatches * 100;
                             }
-                            
+
                             // Token count bonus
                             const totalMatches = Math.max(idMatches, labelMatches, valueMatches);
                             score += totalMatches * 50;
                         }
-                        
+
                         return { ...entry, score };
                     });
-                    
+
                     // Sort by score
                     foundItems.sort((a, b) => (b.score || 0) - (a.score || 0));
-                    
+
                     // Auto-select if clear winner
                     const topScore = foundItems[0]?.score || 0;
                     const secondScore = foundItems[1]?.score || 0;
-                    
+
                     if (topScore > secondScore * 1.5) {
                         foundItems = [foundItems[0]];
                     }
@@ -1347,10 +1347,10 @@ export const lootBoxFindVariable: ReplaceVariable = {
                 }
 
                 const boxes = await manager.listLootBoxes();
-                
+
                 // Split query into tokens for multi-word search
                 const queryTokens = query.split(/\s+/).filter(t => t.length > 0);
-                
+
                 let foundItems: Array<{
                     lootBoxId: string;
                     lootBoxName: string;
@@ -1363,12 +1363,12 @@ export const lootBoxFindVariable: ReplaceVariable = {
                         const id = item.id.toLowerCase();
                         const label = item.label.toLowerCase();
                         const value = item.value.toLowerCase();
-                        
+
                         // Check if ANY token matches
                         const matches = queryTokens.some(token =>
                             id.includes(token) || label.includes(token) || value.includes(token)
                         );
-                        
+
                         if (matches) {
                             foundItems.push({
                                 lootBoxId: box.id,
@@ -1387,12 +1387,12 @@ export const lootBoxFindVariable: ReplaceVariable = {
                         const label = item.label.toLowerCase();
                         const value = item.value.toLowerCase();
                         let score = 0;
-                        
+
                         // Count matches in each field
                         let idMatches = 0, labelMatches = 0, valueMatches = 0;
                         let idExactMatches = 0, labelExactMatches = 0, valueExactMatches = 0;
                         let idStartsMatches = 0, labelStartsMatches = 0, valueStartsMatches = 0;
-                        
+
                         for (const token of queryTokens) {
                             // ID matching
                             if (id === token) {
@@ -1404,7 +1404,7 @@ export const lootBoxFindVariable: ReplaceVariable = {
                             } else if (id.includes(token)) {
                                 idMatches++;
                             }
-                            
+
                             // Label matching (word boundaries)
                             const labelWords = label.split(/\s+/);
                             if (label === token) {
@@ -1419,7 +1419,7 @@ export const lootBoxFindVariable: ReplaceVariable = {
                             } else if (label.includes(token)) {
                                 labelMatches++;
                             }
-                            
+
                             // Value matching (word boundaries)
                             const valueWords = value.split(/\s+/);
                             if (value === token) {
@@ -1435,20 +1435,20 @@ export const lootBoxFindVariable: ReplaceVariable = {
                                 valueMatches++;
                             }
                         }
-                        
+
                         // Check for exact match to full query
                         if (id === query || label === query || value === query) {
                             score += 10000;
                         } else {
                             // Determine match type
                             const fieldsWithMatches = [idMatches > 0, labelMatches > 0, valueMatches > 0].filter(Boolean).length;
-                            
+
                             // TRUE cross-field match (exact/starts in multiple fields)
                             const hasTrueCrossField = fieldsWithMatches > 1 && (
-                                (idExactMatches > 0 || idStartsMatches > 0) && 
+                                (idExactMatches > 0 || idStartsMatches > 0) &&
                                 (labelExactMatches > 0 || labelStartsMatches > 0 || valueExactMatches > 0 || valueStartsMatches > 0)
                             );
-                            
+
                             if (hasTrueCrossField) {
                                 score += 5000; // Cross-field bonus
                                 score += idExactMatches * 2000;
@@ -1481,20 +1481,20 @@ export const lootBoxFindVariable: ReplaceVariable = {
                                 score += labelMatches * 120;
                                 score += valueMatches * 100;
                             }
-                            
+
                             // Token count bonus
                             const totalMatches = Math.max(idMatches, labelMatches, valueMatches);
                             score += totalMatches * 50;
                         }
-                        
+
                         return { ...entry, score };
                     });
 
                     foundItems.sort((a, b) => (b.score || 0) - (a.score || 0));
-                    
+
                     const topScore = foundItems[0]?.score || 0;
                     const secondScore = foundItems[1]?.score || 0;
-                    
+
                     if (topScore > secondScore * 1.5) {
                         foundItems = [foundItems[0]];
                     }
@@ -1537,8 +1537,8 @@ export const lootBoxFindVariable: ReplaceVariable = {
                 }
 
                 const boxes = await manager.listLootBoxes();
-                const containingBoxes = boxes.filter(box => 
-                    Object.values(box.items ?? {}).some(item => 
+                const containingBoxes = boxes.filter(box =>
+                    Object.values(box.items ?? {}).some(item =>
                         item.id.toLowerCase().includes(query) ||
                         item.label.toLowerCase().includes(query)
                     )
@@ -1783,10 +1783,10 @@ export const lootBoxLastSelectionVariable: ReplaceVariable = {
             if (options.has("raw")) {
                 return item
                     ? {
-                          lootBoxId: record.id,
-                          itemId: lastId,
-                          item
-                      }
+                        lootBoxId: record.id,
+                        itemId: lastId,
+                        item
+                    }
                     : null;
             }
 

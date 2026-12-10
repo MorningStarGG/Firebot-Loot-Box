@@ -1,3 +1,4 @@
+<div ng-if="lootError" class="alert alert-danger" role="alert" style="margin-bottom:15px">{{lootError}}</div>
 <style>
     .msgg-lootbox-tag {
         display: inline-block;
@@ -148,26 +149,10 @@
                 </div>
             </div>
 
-            <!-- Item List Selection -->
-            <div ng-if="effect.selectionMode === 'list'" style="margin-top: 15px;">
-                <div ng-if="!lootBoxItemOptions.length" class="effect-info alert alert-warning" role="alert">
-                    Load the loot box to edit an existing item.
-                </div>
-                <div ng-if="lootBoxItemOptions.length">
-                    <div class="input-group" style="margin-bottom: 10px;">
-                        <span class="input-group-addon" id="editItemLabel">Select Item</span>
-                        <select class="form-control" ng-model="effect.itemDisplay" aria-labelledby="editItemLabel">
-                            <option value="">-- Select an Item --</option>
-                            <option ng-repeat="itemOption in lootBoxItemOptions" value="{{itemOption}}">
-                                {{itemOption}}
-                            </option>
-                        </select>
-                    </div>
-                </div>
-            </div>
+            <!-- ITEM_PICKER -->
 
             <!-- Item ID check before showing edit options -->
-            <div ng-if="(effect.selectionMode === 'manual' && effect.manualItemId) || (effect.selectionMode === 'list' && effect.itemDisplay)"
+            <div ng-if="(effect.selectionMode === 'manual' && effect.manualItemId) || (effect.selectionMode === 'list' && effect.itemId)"
                 style="margin-top: 15px;" ng-switch="effect.selectionMode">
 
                 <!-- List Mode -->
@@ -318,26 +303,7 @@
                 </div>
             </div>
 
-            <!-- Item List Selection -->
-            <div ng-if="effect.selectionMode === 'list'" style="margin-top: 15px;">
-                <div ng-if="!lootBoxItemOptions.length" class="effect-info alert alert-warning" role="alert">
-                    No items found for this loot box. Refresh the list or ensure the box ID is correct.
-                </div>
-                <div ng-if="lootBoxItemOptions.length">
-                    <div class="input-group" style="margin-bottom: 10px;">
-                        <span class="input-group-addon" id="removeItemLabel">Select Item To Remove</span>
-                        <select class="form-control" ng-model="effect.itemDisplay" aria-labelledby="removeItemLabel">
-                            <option value="">-- Select an Item --</option>
-                            <option ng-repeat="itemOption in lootBoxItemOptions" value="{{itemOption}}">
-                                {{itemOption}}
-                            </option>
-                        </select>
-                    </div>
-                    <div class="effect-info alert alert-warning" role="alert" style="margin-top: 10px;">
-                        Removing an item clears its stock and history.
-                    </div>
-                </div>
-            </div>
+            <!-- ITEM_PICKER -->
         </div>
 
         <div ng-switch-when="adjustStock">
@@ -348,27 +314,10 @@
                 </firebot-input>
             </div>
 
-            <!-- Item List Selection -->
-            <div ng-if="effect.selectionMode === 'list'" style="margin-top: 15px;">
-                <div ng-if="!lootBoxItemOptions.length" class="effect-info alert alert-warning" role="alert">
-                    Load the loot box to adjust item stock.
-                </div>
-                <div ng-if="lootBoxItemOptions.length">
-                    <div class="input-group" style="margin-bottom: 10px;">
-                        <span class="input-group-addon" id="adjustStockItemLabel">Select Item</span>
-                        <select class="form-control" ng-model="effect.itemDisplay"
-                            aria-labelledby="adjustStockItemLabel">
-                            <option value="">-- Select an Item --</option>
-                            <option ng-repeat="itemOption in lootBoxItemOptions" value="{{itemOption}}">
-                                {{itemOption}}
-                            </option>
-                        </select>
-                    </div>
-                </div>
-            </div>
+            <!-- ITEM_PICKER -->
 
             <!-- Stock adjustment -->
-            <div ng-if="(effect.selectionMode === 'manual' && effect.manualItemId) || (effect.selectionMode === 'list' && effect.itemDisplay)"
+            <div ng-if="(effect.selectionMode === 'manual' && effect.manualItemId) || (effect.selectionMode === 'list' && effect.itemId)"
                 style="margin-bottom: 10px;">
                 <firebot-radios options="{ add: 'Add to Stock', subtract: 'Remove from Stock' }"
                     model="effect.stockOperation" inline="true" aria-label="Choose add or subtract operation">
@@ -532,13 +481,7 @@
                     </div>
 
                     <div style="margin-top: 10px;">
-                        <div class="input-group">
-                            <span class="input-group-addon" id="boxFontFamilyLabel">Headline font</span>
-                            <select class="form-control" ng-model="effect.boxFontFamily"
-                                aria-labelledby="boxFontFamilyLabel">
-                                <option ng-repeat="font in fontOptions" value="{{font}}">{{font}}</option>
-                            </select>
-                        </div>
+                        <msgg-loot-font-select model="effect.boxFontFamily"></msgg-loot-font-select>
                         <label class="control-fb control--checkbox" aria-label="Toggle background visibility"
                             style="margin-top: 10px;">
                             Hide overlay background
@@ -681,13 +624,8 @@
                         </div>
                         <!-- Font Family -->
                         <div ng-switch-when="fontFamily">
-                            <div class="input-group">
-                                <span class="input-group-addon" id="fontFamilySettingLabel">Font Family</span>
-                                <select class="form-control" ng-model="effect.setting.value"
-                                    aria-labelledby="fontFamilySettingLabel">
-                                    <option ng-repeat="font in fontOptions" value="{{font}}">{{font}}</option>
-                                </select>
-                            </div>
+                            <msgg-loot-font-select model="effect.setting.value"
+                                label="Font Family"></msgg-loot-font-select>
                         </div>
 
                         <div ng-switch-when="drawMode">
@@ -791,26 +729,39 @@
         </div>
     </div>
 
-    <div ng-if="inventorySummary.length" style="margin-top: 20px;">
-        <label style="font-weight:600;">Inventory Snapshot</label>
-        <table class="table table-condensed msgg-lootbox-inventory" style="margin-top: 10px;">
+    <div ng-if="effect.lootBoxId" style="margin-top:20px">
+        <label style="font-weight:600">Inventory Snapshot</label>
+        <input class="form-control" style="margin-top:10px" ng-model="inventoryPager.search"
+            ng-model-options="{debounce:250}" ng-change="loadInventoryPage(true)" placeholder="Search inventory"
+            aria-label="Search inventory snapshot" />
+        <table class="table table-condensed msgg-lootbox-inventory" style="margin-top:10px">
             <thead>
                 <tr>
                     <th>Item</th>
-                    <th style="text-align:right;">Wins</th>
-                    <th style="text-align:right;">Remaining</th>
-                    <th style="text-align:right;">Max</th>
+                    <th style="text-align:right">Wins</th>
+                    <th style="text-align:right">Remaining</th>
+                    <th style="text-align:right">Max</th>
                 </tr>
             </thead>
             <tbody>
-                <tr ng-repeat="item in inventorySummary">
-                    <td>{{item.label}}</td>
-                    <td style="text-align:right;">{{item.wins}}</td>
-                    <td style="text-align:right;">{{item.remaining === null ? '∞' : item.remaining}}</td>
-                    <td style="text-align:right;">{{item.maxWins === null ? '∞' : item.maxWins}}</td>
+                <tr ng-repeat="item in inventorySummary track by item.id">
+                    <td>{{item.label || item.id}}</td>
+                    <td style="text-align:right">{{item.wins}}</td>
+                    <td style="text-align:right">{{item.remaining === null ? 'Unlimited' : item.remaining}}</td>
+                    <td style="text-align:right">{{item.maxWins === null ? 'Unlimited' : item.maxWins}}</td>
                 </tr>
             </tbody>
         </table>
+        <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px">
+            <button type="button" class="btn btn-default btn-sm"
+                ng-disabled="inventoryPager.page<=1 || inventoryPager.loading"
+                ng-click="inventoryPager.page=inventoryPager.page-1;loadInventoryPage()">Previous</button>
+            <span role="status">{{inventoryPager.page}} / {{inventoryPager.pages}} ? {{inventoryPager.total}} matching
+                items</span>
+            <button type="button" class="btn btn-default btn-sm"
+                ng-disabled="inventoryPager.page>=inventoryPager.pages || inventoryPager.loading"
+                ng-click="inventoryPager.page=inventoryPager.page+1;loadInventoryPage()">Next</button>
+        </div>
     </div>
 </setting-container>
 

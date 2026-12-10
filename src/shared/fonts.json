@@ -1,0 +1,70 @@
+[
+  {
+    "package": "montserrat",
+    "family": "Montserrat",
+    "value": "'Montserrat', sans-serif",
+    "alias": "MSGG Loot Bundled Montserrat",
+    "weights": [
+      400,
+      600,
+      700,
+      800
+    ]
+  },
+  {
+    "package": "orbitron",
+    "family": "Orbitron",
+    "value": "'Orbitron', sans-serif",
+    "alias": "MSGG Loot Bundled Orbitron",
+    "weights": [
+      400,
+      600,
+      700,
+      800
+    ]
+  },
+  {
+    "package": "poppins",
+    "family": "Poppins",
+    "value": "'Poppins', sans-serif",
+    "alias": "MSGG Loot Bundled Poppins",
+    "weights": [
+      400,
+      600,
+      700,
+      800
+    ]
+  },
+  {
+    "package": "rajdhani",
+    "family": "Rajdhani",
+    "value": "'Rajdhani', sans-serif",
+    "alias": "MSGG Loot Bundled Rajdhani",
+    "weights": [
+      400,
+      600,
+      700
+    ]
+  },
+  {
+    "package": "russo-one",
+    "family": "Russo One",
+    "value": "'Russo One', sans-serif",
+    "alias": "MSGG Loot Bundled Russo One",
+    "weights": [
+      400
+    ]
+  },
+  {
+    "package": "work-sans",
+    "family": "Work Sans",
+    "value": "'Work Sans', sans-serif",
+    "alias": "MSGG Loot Bundled Work Sans",
+    "weights": [
+      400,
+      600,
+      700,
+      800
+    ]
+  }
+]

@@ -1,0 +1,43 @@
+<firebot-input input-title="Label" style="margin-bottom: 10px;" model="item.label" placeholder="Name shown on reveal"
+    aria-label="Enter item label"></firebot-input>
+<firebot-input input-title="Subtitle" style="margin-bottom: 10px;" model="item.subtitle"
+    placeholder="Rarity tag or flavour text" aria-label="Enter item subtitle">
+</firebot-input>
+<firebot-input input-title="Value" style="margin-bottom: 10px;" model="item.value"
+    placeholder="Command output or reward value" aria-label="Enter item value">
+</firebot-input>
+
+<div class="row">
+    <div class="col-md-6">
+        <firebot-input input-title="Weight" model="item.weight" placeholder="Higher = more likely"
+            aria-label="Enter item weight">
+        </firebot-input>
+    </div>
+    <div class="col-md-6">
+        <firebot-input input-title="Max Wins" type="number" model="item.maxWins" placeholder="Leave blank for unlimited"
+            aria-label="Set maximum wins allowed for this item">
+        </firebot-input>
+        <div style="font-size: 12px; color: #bbbbbb;">
+            Leave blank for unlimited stock.
+        </div>
+    </div>
+</div>
+<div style="margin-bottom: 10px;">
+    <color-picker-input model="item.accentColor" label="Item accent"
+        aria-label="Select item accent color"></color-picker-input>
+</div>
+<div style="margin-bottom: 10px;">
+    <firebot-radios options="{ url: 'Image URL', local: 'Local file' }" model="item.imageMode" inline="true"
+        aria-label="Select image input mode">
+    </firebot-radios>
+</div>
+<div ng-if="item.imageMode === 'url'" style="margin-bottom: 10px;">
+    <firebot-input input-title="Image URL" model="item.imageUrl" placeholder="https://..."
+        aria-label="Enter image URL"></firebot-input>
+</div>
+<div ng-if="item.imageMode === 'local'">
+    <file-chooser model="item.imageFile"
+        options="{ filters: [ { name:'Image', extensions:['png','jpg','jpeg','gif','webp','svg'] } ] }"
+        aria-label="Select local image file">
+    </file-chooser>
+</div>

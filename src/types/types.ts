@@ -33,7 +33,7 @@ export type NullableNumberish = Numberish | null;
 /**
  * Types of settings that can be updated individually for loot boxes
  */
-export type LootBoxSettingType = 
+export type LootBoxSettingType =
   | 'backgroundGradientStart'
   | 'backgroundGradientEnd'
   | 'glowColor'
@@ -68,7 +68,7 @@ export type LootBoxSettingType =
 /**
  * Types of settings that can be updated individually for items
  */
-export type ItemSettingType = 
+export type ItemSettingType =
   | 'label'
   | 'value'
   | 'subtitle'
@@ -92,11 +92,11 @@ export type ItemSettingUpdate = ItemStringSetting | ItemNumberSetting | ItemNull
  * Style (color) setting update
  */
 export interface StyleSetting {
-  type: 'backgroundGradientStart' | 'backgroundGradientEnd' | 'glowColor' | 
-        'accentColor' | 'textColor' | 'subtitleColor' | 'valueColor' |
-        'popupBackgroundColor' | 'popupBorderColor' | 'popupGlowColor' | 'popupShineColor' |
-        'boxBodyColor' | 'boxLidColor' | 'boxBorderColor' | 'boxBandColor' |
-        'boxIconColor' | 'boxShineColor';
+  type: 'backgroundGradientStart' | 'backgroundGradientEnd' | 'glowColor' |
+  'accentColor' | 'textColor' | 'subtitleColor' | 'valueColor' |
+  'popupBackgroundColor' | 'popupBorderColor' | 'popupGlowColor' | 'popupShineColor' |
+  'boxBodyColor' | 'boxLidColor' | 'boxBorderColor' | 'boxBandColor' |
+  'boxIconColor' | 'boxShineColor';
   value: string;
 }
 
@@ -242,6 +242,8 @@ export interface LootBoxDrawState {
 }
 
 export interface LootBoxSelection {
+  drawId: string;
+  record: LootBoxRecord;
   lootBoxId: string;
   item: LootBoxInventoryItem;
   timestamp: string;
@@ -348,7 +350,7 @@ export interface LootBoxManagerEffectModel {
   boxIconColor?: string;
   boxShineColor?: string;
   boxFontFamily?: string;
-  
+
   // Individual setting updates
   setting?: SettingUpdate;
   itemSetting?: ItemSettingUpdate;

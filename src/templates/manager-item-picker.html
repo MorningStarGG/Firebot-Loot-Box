@@ -1,0 +1,21 @@
+<div ng-if="effect.selectionMode === 'list'" style="margin-top:15px">
+    <input class="form-control" style="margin-bottom:10px" ng-model="itemPicker.search"
+        ng-model-options="{debounce:250}" ng-change="loadItemPage(true)"
+        placeholder="Search items by name, ID, or value" aria-label="Search rewards to select" />
+    <select class="form-control" ng-model="effect.itemId" ng-change="selectReward()" aria-label="Select reward"
+        ng-disabled="itemPicker.loading">
+        <option value="">-- Select an Item --</option>
+        <option ng-repeat="item in itemChoices() track by item.id" value="{{item.id}}">{{item.label || item.id}}
+            ({{item.id}})</option>
+    </select>
+    <div style="display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin:10px 0">
+        <button type="button" class="btn btn-default btn-sm" ng-disabled="itemPicker.page<=1 || itemPicker.loading"
+            ng-click="itemPicker.page=itemPicker.page-1;loadItemPage()">Previous</button>
+        <span role="status">{{itemPicker.page}} / {{itemPicker.pages}} · {{itemPicker.total}} matching items</span>
+        <button type="button" class="btn btn-default btn-sm"
+            ng-disabled="itemPicker.page>=itemPicker.pages || itemPicker.loading"
+            ng-click="itemPicker.page=itemPicker.page+1;loadItemPage()">Next</button>
+    </div>
+    <p ng-if="selectedRewardMissing" class="text-warning" role="status">The configured item is no longer available.
+        Select another item to change the target.</p>
+</div>
