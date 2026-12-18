@@ -54,6 +54,7 @@ A comprehensive and feature-rich loot box system for **Firebot**, designed to pr
 - **Configuration**: Edit the shared **Basic**, **Style**, and **Overlay** settings
 - **Open Loot Box** uses the same draw, events, and reveal as the Manager effect, it consumes real stock
 - **More** contains **Reset Wins & Stock** and **Remove Loot Box**
+- Removing a box asks you to type its exact ID in Firebot's confirmation dialog. Cancel leaves the box intact.
 - New boxes start with an empty inventory, creating or saving a box does not draw a reward
 - Remembers the last selected box in each profile and preserves unsaved drafts during refreshes and tab changes
 - Sections load as needed, and inventory and library tables use paged searches
@@ -64,6 +65,7 @@ A comprehensive and feature-rich loot box system for **Firebot**, designed to pr
 ### Reusable Loot Box Setups
 
 - Save a configuration draft and its rewards with **Save Draft as Template**
+- Enter a name in Firebot's dialog (1–200 characters), then save. Cancel closes the dialog without creating a template. Imported boxes use the same flow.
 - Create, edit, duplicate, rename, preview, and delete library templates
 - Preview templates for a new box or the selected box, then **Apply to Draft** before saving
 - Applying to an existing box adds or updates rewards by ID and keeps other rewards and recorded wins

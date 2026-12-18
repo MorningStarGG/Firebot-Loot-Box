@@ -37,17 +37,19 @@ textarea.form-control{resize:vertical;padding-top:9px;min-height:40px}textarea.f
 /* Test host and a sized stand-in for the third-party color popup. */
 #settings-host{padding:20px}.test-effect-editor{width:760px;max-width:100%}color-picker{display:table-cell;width:100%}
 </style></head><body><div id="settings-host"></div>
-<script src="/test/angular.js"></script><script src="/test/ui-select.v5.67.0.js"></script><script>
-window.settingsErrors=[];window.requests=[];window.replyDelay=0;window.confirmResult=true;window.confirm=()=>true;window.prompt=()=>window.promptResult||null;
+<script src="/test/jquery.v5.67.0.js"></script><script src="/test/angular.js"></script><script src="/test/angular-sanitize.js"></script><script src="/test/ui-select.v5.67.0.js"></script><script>
+window.settingsErrors=[];window.requests=[];window.replyDelay=0;
 const listeners=new Map();window.require=name=>{if(name==='crypto')return{randomUUID:()=>crypto.randomUUID()};throw Error('Unexpected require '+name)};
 window.ipcRenderer={on:(name,callback)=>{if(listeners.has(name))throw Error('Duplicate IPC listener');listeners.set(name,callback)},send:(name,packet)=>{
  if(name.endsWith(':reply'))return;if(name!=='msgg:lootbox:request')throw Error('Unexpected channel '+name);window.requests.push(packet);
  const wait=typeof window.replyDelay==='function'?window.replyDelay(packet):window.replyDelay;
  fetch('/test/ipc',{method:'POST',body:JSON.stringify(packet)}).then(r=>r.json()).then(reply=>setTimeout(()=>{for(const change of reply.notifications||[])listeners.get('msgg:lootbox:changed')?.({},change);listeners.get('msgg:lootbox:reply')({},reply);},wait)).catch(e=>window.settingsErrors.push(String(e)));
 }};
-const app=angular.module('firebotApp',['ui.select']).config(function($compileProvider,$provide,$filterProvider){window.ngProviders={$compileProvider,$provide,$filterProvider};}).value('fontManager',{getInstalledFonts:async()=>[{name:'Test Imported'}],getSystemFonts:async()=>['Test System','Name "Quoted" Face']}).value('dynamicParameterRegistry',{register(){}}).value('settingsService',{getSetting:name=>name==='OverlayInstances'?['Elsewhere']:name==='UseOverlayInstances'}).value('utilityService',{showOverlayInfoModal(){},showInfoModal(){},showErrorModal(){},showConfirmationModal(){return Promise.resolve(window.confirmResult)}}).factory('$exceptionHandler',()=>error=>window.settingsErrors.push(String(error)));
+const app=angular.module('firebotApp',['ui.select','ngSanitize']).config(function($compileProvider,$provide,$filterProvider){window.ngProviders={$compileProvider,$provide,$filterProvider};}).value('fontManager',{getInstalledFonts:async()=>[{name:'Test Imported'}],getSystemFonts:async()=>['Test System','Name "Quoted" Face']}).value('dynamicParameterRegistry',{register(){}}).value('settingsService',{getSetting:name=>name==='OverlayInstances'?['Elsewhere']:name==='UseOverlayInstances'}).value('utilityService',{showOverlayInfoModal(){},showInfoModal(){},showErrorModal(){}}).factory('$exceptionHandler',()=>error=>window.settingsErrors.push(String(error)));
 app.component('colorPicker',{bindings:{ngModel:'='},template:'<input class="form-control" ng-model="$ctrl.ngModel" aria-label="Color value">'});
+(${require('./dialog-host.cjs').toString()})(${serialize(require('node:fs').readFileSync(require('node:path').join(__dirname,'fixtures/confirmation-modal.v5.67.0.html'),'utf8'))});
 </script><script src="/test/firebot-font-select.v5.67.0.js"></script><script src="/test/backend-communicator.js"></script><script src="/test/firebot-input.js"></script>
+<script src="/test/input-modal.v5.67.0.js"></script><script src="/test/modal-factory.v5.67.0.js"></script>
 <script src="/test/eos-container.v5.67.0.js"></script><script src="/test/firebot-radios.v5.67.0.js"></script>
 <script src="/test/ui-extensions.v5.67.0.js"></script><script src="/test/angularjs-extension-page-content.v5.67.0.js"></script>
 <script src="/test/color-picker-input.v5.67.0.js"></script><script src="/test/eos-overlay-position.v5.67.0.js"></script><script src="/test/eos-overlay-instance.v5.67.0.js"></script><script>
@@ -60,13 +62,15 @@ app.component('colorPicker',{bindings:{ngModel:'='},template:'<input class="form
  const ui=uiService.getPage(rawUi.id,rawUi.pages[0].id);
  const openPage=()=>{const parent=root.$new();parent.page=ui;const holder=angular.element('<div><angularjs-extension-page-content page="page"></angularjs-extension-page-content></div>');angular.element(document.getElementById('settings-host')).append(holder);compile(holder)(parent);root.$digest();const element=holder[0].querySelector('.msgg-loot-page');const scope=angular.element(element).scope();return{scope,element,close(){parent.$destroy();holder.remove();}};};
  const open=(definition,effect)=>{const scope=root.$new();scope.effect=effect;const fn=eval('('+definition.controller+')');injector.invoke(fn,{},{$scope:scope});const element=compile('<div class="test-effect-editor">'+definition.template+'</div>')(scope);angular.element(document.getElementById('settings-host')).append(element);root.$digest();return{scope,element,close(){scope.$destroy();element.remove()}}};
- await (${require("./ui-browser-actions.cjs").toString()})({openPage,open,definitions,root,delay});
+ const dialogs=(${require('./dialog-driver.cjs').toString()})(root,delay);
+ await (${require("./ui-browser-actions.cjs").toString()})({openPage,open,definitions,root,delay,dialogs,dialogRegression:${require('./ui-dialog-browser.cjs').toString()}});
 }catch(error){window.settingsErrors.push(String(error))}window.settingsDone=true})();
 </script></body></html>`;
 exports.verify = async ({ send, evaluate, until, address }) => {
     await send('Emulation.setDeviceMetricsOverride', { width: 1280, height: 1000, deviceScaleFactor: 1, mobile: false });
     await send('Page.navigate', { url: address + '/test/management.html' });
-    await until(() => evaluate('window.settingsDone===true'), 'native management UI');
+    try { await until(() => evaluate('window.settingsDone===true'), 'native management UI'); }
+    catch (error) { throw Error(error.message + ': ' + JSON.stringify(await evaluate('({errors:window.settingsErrors,trace:window.dialogHost?.trace,dialog:window.dialogHost?.current?.kind,model:window.dialogHost?.current?.element.querySelector("input")?.value,requests:window.requests?.slice(-3).map(p=>p.action)})'))); }
     assert.deepEqual(await evaluate('window.settingsErrors'), [], 'native management/serialized component errors');
     console.log('Management UI:', await evaluate('window.uiChecks'));
     if (process.env.LOOT_UI_SCREENSHOTS) { require('node:fs').writeFileSync(require('node:path').join(process.env.LOOT_UI_SCREENSHOTS, 'wide.png'), Buffer.from((await send('Page.captureScreenshot')).data, 'base64')); }

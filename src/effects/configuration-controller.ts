@@ -1,7 +1,7 @@
 import type { LootBoxItem } from '../types/types';
 import { withEditor } from '../utility/renderer-callback';
 import { settingDefaults } from '../shared/configuration';
-export const configurationController = withEditor(["$scope", "backendCommunicator", "utilityService", "$q", "$rootScope"], (editor: any, $scope: any, backendCommunicator: any, utilityService: any, $q: any, $rootScope: any, defaults: any) => {
+export const configurationController = withEditor(["$scope", "backendCommunicator", "utilityService", "$q", "$rootScope", "modalFactory"], (editor: any, $scope: any, backendCommunicator: any, utilityService: any, $q: any, $rootScope: any, _modalFactory: any, defaults: any) => {
     const DEFAULT_LENGTH_SECONDS_LOCAL = 15;
     if (!$scope.effect) {
         $scope.effect = {};
@@ -160,15 +160,26 @@ export const configurationController = withEditor(["$scope", "backendCommunicato
         }
         catch (error: any) { if (!error.cancelled) $scope.lootError = error.message; }
     };
+    let copyingTemplate = false, selectionGeneration = 0;
+    $scope.$watchGroup(['effect.lootBoxId', 'effect.lootBoxDisplayName', 'effect.overlayInstance', 'effect.fileOrList'], () => { ++selectionGeneration; });
     $scope.copyTemplate = async (id: string) => {
+        if (copyingTemplate) return;
+        copyingTemplate = true;
+        const generation = selectionGeneration;
+        const effect = $scope.effect, identity = JSON.stringify([effect.lootBoxId, effect.lootBoxDisplayName, effect.overlayInstance, effect.fileOrList]);
+        let closed = false;
+        const stop = $scope.$on('$destroy', () => { closed = true; });
+        const current = () => !closed && generation === selectionGeneration && effect === $scope.effect && identity === JSON.stringify([effect.lootBoxId, effect.lootBoxDisplayName, effect.overlayInstance, effect.fileOrList]);
         try {
             const entry = await backendCommunicator.fireEventAsync('ui:getTemplate', { id });
-            if (!window.confirm('Replace this effect draft with the template settings and rewards?')) return;
+            if (!current() || !await editor.dialogs.confirm({ title: 'Load Template', question: 'Replace this effect draft with the template settings and rewards?', confirmLabel: 'Load Template', confirmBtnType: 'btn-primary' }, current)) return;
+            if (!current()) return;
             const { lootBoxId, lootBoxDisplayName, overlayInstance } = $scope.effect;
             Object.assign($scope.effect, entry.configuration, { lootBoxId, lootBoxDisplayName, overlayInstance, fileOrList: 'list' });
             delete $scope.effect.variable; delete $scope.effect.filePath;
             $scope.templatePicker.open = false; $scope.$evalAsync();
-        } catch (error: any) { if (!error.cancelled) $scope.lootError = error.message; }
+        } catch (error: any) { if (current() && !error.cancelled) $scope.lootError = error.message; }
+        finally { stop(); copyingTemplate = false; }
     };
     // Resolve legacy editor rows before edits so future label/value changes retain identity.
     const rows = $scope.effect.EventData.props.items.filter((row: any) => !row.id).map((row: any) => ({ row, label: row.label, value: row.value }));

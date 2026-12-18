@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.0.1
+
+### Fixed
+
+- Fixed **Save Draft as Template** failing with `prompt() is not supported` in Firebot, including configurations imported from older versions. Template naming, renaming, removal and confirmations now use Firebot's own dialogs.
+- Cancelling a dialog leaves settings and records intact. Delayed responses after switching boxes or closing an editor are ignored.
+
 ## 2.0.0
 
 ### Custom fonts

@@ -7,9 +7,9 @@ import { rendererExpression } from '../utility/renderer-callback';
 import { pageController } from './page-controller';
 import { fontSelector } from './font-selector';
 
-const component = rendererExpression(new Function(`return function($scope,backendCommunicator,utilityService,$q,$rootScope){
+const component = rendererExpression(new Function(`return function($scope,backendCommunicator,utilityService,$q,$rootScope,modalFactory){
     this.$onInit=()=>{ $scope.configurationContext=this.context||'page'; $scope.lockIdentity=this.lockIdentity;
-        $scope.effect=this.model; (${configurationController.toString()})($scope,backendCommunicator,utilityService,$q,$rootScope); };
+        $scope.effect=this.model; (${configurationController.toString()})($scope,backendCommunicator,utilityService,$q,$rootScope,modalFactory); };
 };`)());
 const fileDirective = () => ({
     restrict: 'A', scope: { onLootFile: '&' },

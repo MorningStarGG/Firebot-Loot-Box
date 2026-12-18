@@ -30,8 +30,19 @@ async function run() {
     let browser, server, socket, host;
     const errors = [];
     try {
-        host = require('./plugin-host.cjs').createHost(path.join(profile, 'storage'));
+        const legacySource = path.join(profile, 'db', 'lootbox.db');
+        fs.mkdirSync(path.dirname(legacySource));
+        const legacyData = JSON.stringify({ lootboxes: { 'legacy-imported': {
+            id: 'legacy-imported', displayName: 'Imported Loot Box', source: 'list', totalOpens: 4,
+            props: { fontFamily: '"Legacy Font"', accentColor: '#314159' },
+            items: { 'legacy-reward': { id: 'legacy-reward', label: 'Legacy Prize', value: 'legacy-value', weight: 1, maxWins: 10, wins: 2 } },
+        } } });
+        fs.writeFileSync(legacySource, legacyData);
+        const storage = path.join(profile, 'script-data', 'plugin');
+        host = require('./plugin-host.cjs').createHost(storage);
         await host.load();
+        assert.equal(fs.readFileSync(legacySource, 'utf8'), legacyData, 'legacy source remains intact');
+        assert(fs.readdirSync(storage).some(file => file.startsWith('legacy-')), 'import retains a raw backup');
         const [create, manager] = host.effects,
             { events, routes } = host;
         assert.equal(events.length, 0);
@@ -153,12 +164,14 @@ async function run() {
                 );
             }
             if (
-                ['/test/angular.js', '/test/firebot-input.js', '/test/backend-communicator.js'].includes(url.pathname)
+                ['/test/angular.js', '/test/angular-sanitize.js', '/test/firebot-input.js', '/test/backend-communicator.js'].includes(url.pathname)
             ) {
                 response.setHeader('content-type', 'application/javascript');
                 return response.end(
                     fs.readFileSync(
-                        url.pathname.endsWith('angular.js')
+                        url.pathname.endsWith('angular-sanitize.js')
+                            ? require.resolve('angular-sanitize/angular-sanitize.min.js')
+                            : url.pathname.endsWith('angular.js')
                             ? require.resolve('angular/angular.min.js')
                             : path.join(
                                 __dirname,

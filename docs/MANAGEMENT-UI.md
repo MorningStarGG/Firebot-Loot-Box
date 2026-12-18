@@ -12,7 +12,7 @@ The selector at the top remembers your last box in the current profile. **New Lo
 
 **Open Loot Box** is a real draw using the Manager's existing events and reveal. It consumes stock even if the overlay is unavailable. Firebot remains responsible for queues and scheduling. No preview draw, internal reveal queue, or iframe is added.
 
-**Reset Wins & Stock** clears reward wins and recent selection state while retaining cumulative Total Opens. **Remove Loot Box** removes the stored box and rewards after confirmation. The page reports per-reward wins and last-selection information, it does not invent a full winner-history log.
+**Reset Wins & Stock** clears reward wins and recent selection state while retaining cumulative Total Opens. **Remove Loot Box** asks for the exact box ID in Firebot's text-entry dialog before removing the stored box and rewards. Cancel, closing the dialog, or pressing Escape leaves the box intact. The page reports per-reward wins and last-selection information, it does not invent a full winner-history log.
 
 Saved Create effects keep their own configuration. Running one can reapply those settings and reward imports, page changes do not rewrite saved effects. File and variable source modes remain available in effects, where Firebot supplies their execution context. The page edits concrete stored settings and rewards.
 
@@ -21,6 +21,8 @@ The Manager effect editor also uses 50-item pages for its Inventory Snapshot and
 ## Reusable templates
 
 **Save Draft as Template** includes your settings draft and rewards. The Templates library supports creation, editing, duplication, renaming, deletion, and previews.
+
+Saving a draft or renaming a template opens Firebot's native text-entry dialog. Names must be nonblank and at most 200 characters; leading and trailing spaces are trimmed when saved. This also works for boxes imported from previous versions. Confirmations use Firebot's dialogs throughout the page and Create editor. Switching boxes or closing an editor while a dialog is pending prevents its delayed response from applying to a different selection.
 
 - **Preview for New Box** fills a new configuration draft after **Apply to Draft**. Choose a box ID and save when ready.
 - **Preview for Selected Box** shows the incoming settings and reward additions/updates. Applying fills a draft, saving asks for confirmation. Existing title, ID, overlay instance, wins, total opens, and rewards absent from the template stay intact.
@@ -40,6 +42,8 @@ Local images are copied into managed storage when saving templates. Export embed
 Limits are 500 templates per file, 50 MiB per JSON file, and 20 MiB per embedded image. Use Export Selected to split larger libraries. Missing images and invalid files fail visibly, without partially updating the library.
 
 ## Storage and verification
+
+For a live Firebot check, select an existing/imported box and use **Configuration > Save Draft as Template**. Verify the prefilled name, reject a blank name, save a valid name, and check that the resulting template includes the settings draft and stored rewards. Repeat with Cancel, Escape, and the close button; none should create a template. In the library, rename a template and cancel a deletion. For a disposable test box, check that removal rejects an incorrect ID and accepts the exact ID. Loading a template into a Create effect should also use Firebot's confirmation dialog.
 
 The optional `templates` section lives alongside boxes in the scoped `lootbox.db`. Selection preferences use `lootbox-ui.json`, managed images live in `template-assets`. Include the whole plugin storage directory when backing up. Deleting a library entry retains its images because stored boxes and saved effects can still refer to them.
 

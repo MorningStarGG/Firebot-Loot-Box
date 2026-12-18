@@ -1,8 +1,8 @@
 import { withEditor, rendererExpression } from '../utility/renderer-callback';
 import { configurationOf } from '../shared/configuration';
 
-export const pageController = rendererExpression(withEditor(['$scope', 'backendCommunicator'],
-    (editor: any, $scope: any, backend: any, defaults: any) => {
+export const pageController = rendererExpression(withEditor(['$scope', 'backendCommunicator', 'modalFactory'],
+    (editor: any, $scope: any, backend: any, _modalFactory: any, defaults: any) => {
         const copy = (value: any) => JSON.parse(JSON.stringify(value));
         const drafts = new Map<string, any>();
         const rewardDrafts = new Map<string, any>();
@@ -25,9 +25,22 @@ export const pageController = rendererExpression(withEditor(['$scope', 'backendC
         const perform = async (operation: () => Promise<any>, message?: string) => {
             if ($scope.busy) return;
             $scope.busy = true; $scope.lootError = ''; $scope.notice = '';
+            const context = selectedSequence;
             try { const result = await operation(); if (!closed && message && result !== false) $scope.notice = message; return result; }
-            catch (error: any) { if (!closed) $scope.lootError = error.message; }
-            finally { $scope.busy = false; if (!closed) $scope.$evalAsync(); }
+            catch (error: any) { if (!closed && context === selectedSequence) $scope.lootError = error.message; }
+            finally { if (!closed) { $scope.busy = false; $scope.$evalAsync(); } }
+        };
+        const captureBox = () => {
+            const id = $scope.selectedId, sequence = selectedSequence, state = $scope.state;
+            return { id, state, current: () => !closed && sequence === selectedSequence && id === $scope.selectedId && state === $scope.state };
+        };
+        const templateName = async (model: string, saveText: string, current: () => boolean) => {
+            const name = await editor.dialogs.input({
+                model, label: 'Template name', saveText, inputPlaceholder: 'Enter a template name',
+                validationFn: async (value: string) => typeof value === 'string' && !!value.trim() && value.length <= 200,
+                validationText: 'Enter a template name containing 1–200 characters.',
+            }, current);
+            return name === null ? null : name.trim();
         };
         const selected = () => $scope.boxes.find((box: any) => box.id === $scope.selectedId);
         const bind = (state: any) => { $scope.state = state; $scope.draft = state.configuration; };
@@ -99,17 +112,24 @@ export const pageController = rendererExpression(withEditor(['$scope', 'backendC
         };
         $scope.selectTab = (tab: string) => { $scope.tab = tab; if (tab === 'Templates') void $scope.loadRows('templates'); else if (tab === 'Inventory' && $scope.draft) void $scope.loadRows('inventory'); };
         $scope.reloadConfiguration = () => perform(async () => {
-            if (!window.confirm('Discard this box draft and reload stored settings?')) return;
-            const id = $scope.selectedId, data = await call('configuration', { id });
-            drafts.set(id, data); if ($scope.selectedId === id) bind(data);
+            const target = captureBox();
+            if (!await editor.dialogs.confirm({ title: 'Reload Stored Configuration', question: 'Discard this box draft and reload stored settings?', confirmLabel: 'Reload' }, target.current) || !target.current()) return false;
+            const data = await call('configuration', { id: target.id });
+            if (!target.current()) return false;
+            drafts.set(target.id, data); bind(data);
         });
         $scope.save = () => perform(async () => {
-            const state = $scope.state, id = $scope.selectedId;
-            if (state.applied && !window.confirm('Save these imported settings and rewards? Recorded wins and other rewards will be kept.')) return false;
-            const result = await call('save', { configuration: copy(state.configuration), createOnly: !id, revision: state.revision, inventoryRevision: state.inventoryRevision });
+            const target = captureBox(), state = target.state, id = target.id;
+            const payload = { configuration: copy(state.configuration), createOnly: !id, revision: state.revision, inventoryRevision: state.inventoryRevision };
+            if (state.applied && !await editor.dialogs.confirm({ title: 'Save Imported Settings', question: 'Save these imported settings and rewards? Recorded wins and other rewards will be kept.', confirmLabel: 'Save', confirmBtnType: 'btn-primary' }, target.current)) return false;
+            if (!target.current()) return false;
+            const result = await call('save', payload);
+            if (!target.current()) return false;
             if (rewardDrafts.has(id)) { rewardDrafts.set(result.id, rewardDrafts.get(id)); if (result.id !== id) rewardDrafts.delete(id); }
             drafts.delete(id); drafts.delete(result.id);
-            await $scope.refresh(); $scope.selectedId = result.id; await $scope.selectBox();
+            await $scope.refresh(); if (!target.current()) return false;
+            $scope.selectedId = result.id; const ownSequence = selectedSequence + 1; await $scope.selectBox();
+            if (closed || ownSequence !== selectedSequence || result.id !== $scope.selectedId) return false;
         }, 'Loot box saved.');
         $scope.openBox = () => perform(async () => {
             const result = await call('open', { id: $scope.selectedId });
@@ -117,13 +137,20 @@ export const pageController = rendererExpression(withEditor(['$scope', 'backendC
             await $scope.refresh(); $scope.notice = 'Selected: ' + (result.outputs?.winningItem || 'reward') + '. Stock has been updated.';
         });
         $scope.resetBox = () => perform(async () => {
-            if (!window.confirm('Reset reward wins and recent selections? This restores configured stock and keeps cumulative Total Opens.')) return;
-            await call('reset', { id: $scope.selectedId }); await $scope.refresh();
+            const target = captureBox();
+            if (!await editor.dialogs.confirm({ title: 'Reset Wins & Stock', question: 'Reset reward wins and recent selections? This restores configured stock and keeps cumulative Total Opens.', confirmLabel: 'Reset' }, target.current) || !target.current()) return false;
+            await call('reset', { id: target.id }); if (target.current()) await $scope.refresh();
         });
         $scope.removeBox = () => perform(async () => {
-            const id = $scope.selectedId, confirm = window.prompt('Remove this box and its rewards? Type its ID: ' + id);
-            if (confirm !== id) return;
-            await call('remove', { id, confirm }); drafts.delete(id); await $scope.refresh();
+            const target = captureBox(), id = target.id;
+            const confirm = await editor.dialogs.input({
+                model: '', label: 'Remove Loot Box', inputPlaceholder: id, saveText: 'Remove Loot Box',
+                descriptionText: 'Remove this box and its rewards by typing its exact ID below.',
+                validationFn: async (value: string) => value === id,
+                validationText: 'Enter the exact loot box ID shown in the field.',
+            }, target.current);
+            if (confirm !== id || !target.current()) return false;
+            await call('remove', { id, confirm }); drafts.delete(id); if (target.current()) await $scope.refresh();
         });
         $scope.editReward = (row?: any) => {
             $scope.rewardEditor = { original: row, revision: row?.revision, reward: row ? copy(row) : { id: 'item-' + window.crypto.randomUUID(), label: '', value: '', subtitle: '', weight: 1, maxWins: null, imageMode: 'url', imageUrl: '' } };
@@ -145,14 +172,15 @@ export const pageController = rendererExpression(withEditor(['$scope', 'backendC
             rewardDrafts.delete(id); $scope.rewardEditor = undefined; await $scope.refresh();
         });
         $scope.removeReward = (row: any) => perform(async () => {
-            if (!window.confirm('Remove reward ' + (row.label || row.id) + '? Its recorded wins will be removed.')) return;
-            if (!$scope.selectedId) {
+            const target = captureBox(), itemId = row.id, revision = row.revision;
+            if (!await editor.dialogs.confirm({ title: 'Remove Reward', question: 'Remove reward ' + (row.label || itemId) + '? Its recorded wins will be removed.', confirmLabel: 'Remove' }, target.current) || !target.current()) return false;
+            if (!target.id) {
                 const index = $scope.draft.EventData.props.items.findIndex((item: any) => item.id === row.id);
                 if (index < 0) throw new Error('Reward no longer exists in this draft');
                 $scope.draft.EventData.props.items.splice(index, 1);
             }
-            else await call('reward', { id: $scope.selectedId, itemId: row.id, action: 'remove', revision: row.revision });
-            await $scope.refresh();
+            else await call('reward', { id: target.id, itemId, action: 'remove', revision });
+            if (target.current()) await $scope.refresh();
         });
         $scope.adjustStock = (row: any) => { $scope.stockEditor = { row, operation: 'add', amount: 1 }; };
         $scope.saveStock = () => perform(async () => {
@@ -177,16 +205,19 @@ export const pageController = rendererExpression(withEditor(['$scope', 'backendC
             $scope.preview = undefined; $scope.tab = 'Configuration';
         };
         $scope.saveAsTemplate = () => perform(async () => {
-            const name = window.prompt('Template name', $scope.draft?.lootBoxDisplayName || $scope.selected?.displayName || ''); if (!name) return false;
-            let configuration = copy($scope.draft);
-            if ($scope.selectedId) {
+            const target = captureBox(), configuration = copy($scope.draft);
+            const name = await templateName(configuration.lootBoxDisplayName || $scope.selected?.displayName || '', 'Save Template', target.current);
+            if (name === null || !target.current()) return false;
+            if (target.id) {
                 // Include stored rewards while retaining unsaved configuration and any imported reward draft.
-                const stored = await call('previewTemplateSource', { id: $scope.selectedId });
+                const stored = await call('previewTemplateSource', { id: target.id });
+                if (!target.current()) return false;
                 const merged = new Map(stored.EventData.props.items.map((item: any) => [item.id, item]));
                 for (const item of configuration.EventData.props.items) merged.set(item.id, item);
                 configuration.EventData.props.items = [...merged.values()];
             }
             await call('saveTemplate', { name, configuration });
+            if (!target.current()) return false;
         }, 'Template saved.');
         $scope.editTemplate = (row?: any) => perform(async () => {
             const entry = row ? await call('getTemplate', { id: row.id }) : { configuration: copy(defaults), name: '', description: '' };
@@ -196,10 +227,12 @@ export const pageController = rendererExpression(withEditor(['$scope', 'backendC
             await call('saveTemplate', copy($scope.libraryDraft)); $scope.libraryDraft = undefined; await $scope.loadRows('templates');
         }, 'Template saved.');
         $scope.templateAction = (row: any, action: string) => perform(async () => {
+            const id = row.id, revision = row.revision, current = () => !closed;
             let name;
-            if (action === 'rename') { name = window.prompt('Template name', row.name); if (!name) return; }
-            if (action === 'delete' && !window.confirm('Delete library template ' + row.name + '? Existing copies keep their settings and images.')) return;
-            await call('templateAction', { id: row.id, revision: row.revision, action, name }); await $scope.loadRows('templates');
+            if (action === 'rename') { name = await templateName(row.name, 'Rename', current); if (name === null) return false; }
+            if (action === 'delete' && !await editor.dialogs.confirm({ title: 'Delete Template', question: 'Delete library template ' + row.name + '? Existing copies keep their settings and images.', confirmLabel: 'Delete' }, current)) return false;
+            if (!current()) return false;
+            await call('templateAction', { id, revision, action, name }); if (!closed) await $scope.loadRows('templates');
         });
         $scope.previewTemplate = (row: any, existing: boolean) => perform(async () => {
             const preview = await call('previewTemplate', { templateId: row.id, id: existing ? $scope.selectedId : undefined });
@@ -225,10 +258,11 @@ export const pageController = rendererExpression(withEditor(['$scope', 'backendC
         $scope.replacementTargets = (choice: any) => [...new Map([...choice.matches, ...$scope.panes.templates.rows].map((row: any) => [row.id, row])).values()];
         $scope.chooseReplacement = (choice: any) => { choice.targetRevision = $scope.replacementTargets(choice).find((row: any) => row.id === choice.targetId)?.revision; };
         $scope.commitImport = () => perform(async () => {
-            if (!window.confirm('Import these templates into the library? Stored boxes will not change or open.')) return;
-            const draft = $scope.importDraft;
-            const choices = draft.choices.map((choice: any) => ({ action: choice.action, targetId: choice.targetId, revision: choice.targetRevision }));
-            await call('importTemplates', { text: draft.text, choices }); $scope.importDraft = undefined; await $scope.loadRows('templates');
+            const draft = $scope.importDraft, current = () => !closed && draft === $scope.importDraft;
+            const payload = { text: draft.text, choices: draft.choices.map((choice: any) => ({ action: choice.action, targetId: choice.targetId, revision: choice.targetRevision })) };
+            if (!await editor.dialogs.confirm({ title: 'Import Templates', question: 'Import these templates into the library? Stored boxes will not change or open.', confirmLabel: 'Import', confirmBtnType: 'btn-primary' }, current) || !current()) return false;
+            await call('importTemplates', payload); if (!current()) return false;
+            $scope.importDraft = undefined; await $scope.loadRows('templates');
         });
         backend.subscribe((change: any) => {
             if (closed || !change?.areas) return;

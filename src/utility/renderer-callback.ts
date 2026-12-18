@@ -1,3 +1,5 @@
+import { createEditorDialogs } from './editor-dialogs';
+
 /** Self-contained browser helper: one bounded pair of IPC listeners, disposable modal clients. */
 function createEditor($scope: any, communicator: any) {
     const host = window as any;
@@ -108,7 +110,9 @@ function createEditor($scope: any, communicator: any) {
                     requests.delete(requestId);
                     if (destroyed || original !== selection() || (ordered && latest.get(key) !== requestId)) throw cancelled();
                     if (latest.get(key) === requestId) latest.delete(key);
-                    $scope.$evalAsync(() => { $scope.lootError = error.message; });
+                    // UI actions own their context checks and error display after async work.
+                    if (action.startsWith('ui:')) $scope.$evalAsync();
+                    else $scope.$evalAsync(() => { $scope.lootError = error.message; });
                     throw error;
                 });
             },
@@ -116,7 +120,8 @@ function createEditor($scope: any, communicator: any) {
     };
 }
 export function withEditor<T extends (...args: any[]) => any>(parameters: string[], callback: T, ...data: unknown[]): (...args: any[]) => any {
-    return new Function(`return (${parameters.join(',')}) => {const editor=(${createEditor.toString()})($scope,backendCommunicator);return (${callback.toString()})(editor,$scope,editor.client${parameters.slice(2).map(name => `,${name}`).join('')}${data.map(value => `,${typeof value === 'function' ? `(${value.toString()})` : JSON.stringify(value)}`).join('')});}`)();
+    const dialogs = parameters.includes('modalFactory') ? `editor.dialogs=(${createEditorDialogs.toString()})($scope,modalFactory);` : '';
+    return new Function(`return (${parameters.join(',')}) => {const editor=(${createEditor.toString()})($scope,backendCommunicator);${dialogs}return (${callback.toString()})(editor,$scope,editor.client${parameters.slice(2).map(name => `,${name}`).join('')}${data.map(value => `,${typeof value === 'function' ? `(${value.toString()})` : JSON.stringify(value)}`).join('')});}`)();
 }
 
 /** Firebot's UI loader evaluates a factory expression, effect editors evaluate a function. */

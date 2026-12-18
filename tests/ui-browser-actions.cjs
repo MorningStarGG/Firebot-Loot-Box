@@ -1,4 +1,4 @@
-module.exports = async function ({ openPage, open, definitions, root, delay }) {
+module.exports = async function ({ openPage, open, definitions, root, delay, dialogs, dialogRegression }) {
     const check = (value, message) => { if (!value) throw new Error(message); };
     const ready = async (predicate, message) => {
         for (let i = 0; i < 150; i++) { root.$digest(); if (predicate()) return; await delay(20); }
@@ -46,10 +46,10 @@ module.exports = async function ({ openPage, open, definitions, root, delay }) {
     scope.selectedId = 'alpha'; await scope.selectBox(); scope.selectedId = 'browser-ui-box'; await scope.selectBox();
     check(scope.draft.EventData.props.accentColor === '#123456', 'box switching preserves configuration draft');
     check(scope.draft.EventData.props.fontFamily === '"Test Imported"', 'box switching preserves the custom font');
-    scope.selectTab('Configuration'); window.promptResult = 'Browser Template'; await scope.saveAsTemplate();
+    scope.selectTab('Configuration'); await dialogs.answer(() => scope.saveAsTemplate(), 'input', 'Browser Template');
     scope.selectTab('Templates'); await ready(() => scope.panes.templates.rows.length === 1, 'saved template');
     let template = scope.panes.templates.rows[0];
-    window.promptResult = 'Renamed Template'; await scope.templateAction(template, 'rename');
+    await dialogs.answer(() => scope.templateAction(template, 'rename'), 'input', 'Renamed Template');
     template = scope.panes.templates.rows[0]; check(template.name === 'Renamed Template', 'template rename revision');
     await scope.previewTemplate(template, true); root.$digest();
     angular.element([...page.element.querySelector('section[ng-if="preview"]').querySelectorAll('button')].find(button => button.textContent.trim() === 'Cancel')).triggerHandler('click'); root.$digest();
@@ -57,7 +57,7 @@ module.exports = async function ({ openPage, open, definitions, root, delay }) {
     await scope.previewTemplate(template, true); root.$digest();
     check(scope.preview.configuration.EventData.props.accentColor === '#123456', 'template includes unsaved settings');
     check(scope.preview.changes.length === 1, 'template includes stored inventory');
-    scope.usePreview(); await scope.save(); check(!scope.lootError, 'template apply: ' + scope.lootError);
+    scope.usePreview(); await dialogs.answer(() => scope.save(), 'confirm', true); check(!scope.lootError, 'template apply: ' + scope.lootError);
     scope.selectTab('Templates'); await scope.loadRows('templates');
     template = scope.panes.templates.rows[0]; await scope.editTemplate(template); root.$digest();
     angular.element([...page.element.querySelector('div[ng-if="libraryDraft"]').querySelectorAll('button')].find(button => button.textContent.trim() === 'Cancel')).triggerHandler('click'); root.$digest();
@@ -82,7 +82,7 @@ module.exports = async function ({ openPage, open, definitions, root, delay }) {
     check(!scope.importDraft, 'import Cancel closes preview');
     await scope.importFile(text); root.$digest();
     check(scope.importDraft.choices[0].name === 'Renamed Template', 'file import preview');
-    await scope.commitImport(); await scope.loadRows('templates');
+    await dialogs.answer(() => scope.commitImport(), 'confirm', true); await scope.loadRows('templates');
     check(scope.panes.templates.total === 2, 'import keep both');
     scope.selectedTemplates[template.id] = true; root.$digest();
     page.element.querySelector('button[ng-click="clearTemplateSelection()"]').click(); root.$digest();
@@ -100,7 +100,7 @@ module.exports = async function ({ openPage, open, definitions, root, delay }) {
     const create = open(definitions[0], { lootBoxId: 'effect-id', lootBoxDisplayName: 'Effect Name', overlayInstance: 'Elsewhere', EventData: { props: {} } });
     create.element[0].querySelector('button[ng-click^="templatePicker.open="]').click(); root.$digest();
     check(create.scope.templatePicker.open, 'effect template picker opens in shared view state');
-    await create.scope.copyTemplate(template.id); root.$digest();
+    await dialogs.answer(() => create.scope.copyTemplate(template.id), 'confirm', true); root.$digest();
     check(!create.scope.templatePicker.open && !create.element[0].querySelector('div[ng-if="templatePicker.open"]'), 'template copy closes picker');
     check(create.scope.effect.lootBoxId === 'effect-id' && create.scope.effect.overlayInstance === 'Elsewhere', 'Load Template preserves effect identity');
     check(create.scope.effect.EventData.props.items[0].label === 'Saved Prize', 'Load Template includes rewards');
@@ -122,18 +122,21 @@ module.exports = async function ({ openPage, open, definitions, root, delay }) {
     const styleToggle = page.element.querySelector('#msgg-style-toggle');
     angular.element(styleToggle).triggerHandler('click'); root.$digest();
     check(page.element.querySelectorAll('color-picker-input').length > 0, 'style click mounts color controls');
-    await scope.resetBox();
+    await dialogs.answer(() => scope.resetBox(), 'confirm', true);
     scope.selectTab('Inventory'); await ready(() => !scope.panes.inventory.loading && scope.panes.inventory.rows[0]?.wins === 0, 'inventory after reset');
     check(scope.selected.totalOpens === 1 && scope.panes.inventory.rows[0].wins === 0, 'reset keeps total opens and restores stock');
-    scope.newBox(); scope.draft.lootBoxId = 'remove-ui'; await scope.save();
-    window.promptResult = 'remove-ui'; await scope.removeBox();
+    scope.newBox(); scope.draft.lootBoxId = 'remove-ui';
+    if (scope.state.applied) await dialogs.answer(() => scope.save(), 'confirm', true); else await scope.save();
+    await dialogs.answer(() => scope.removeBox(), 'input', 'remove-ui');
     check(!scope.boxes.some(box => box.id === 'remove-ui'), 'confirmed box removal');
     scope.selectedId = 'browser-ui-box'; await scope.selectBox();
+    await dialogRegression({ scope, openPage, open, definitions, root, delay, dialogs });
     page.close(); await delay(100);
     const before = window.requests.length;
     const again = openPage(); await ready(() => again.scope.selectedId === 'browser-ui-box', 'remembered selection');
     check(window.__msggLootEditor.subscribers.size === 1, 'closed page removed change subscription');
-    window.uiChecks = { created: true, realOpen: true, stock: true, drafts: true, templates: true, importExport: true, sharedEditor: true, requestsOnReopen: window.requests.length - before };
+    check(window.dialogRegressionPassed, 'native dialog regression suite completed');
+    window.uiChecks = { created: true, realOpen: true, stock: true, drafts: true, templates: true, importExport: true, sharedEditor: true, nativeDialogs: true, requestsOnReopen: window.requests.length - before };
     // Keep a populated page mounted for the narrow-screen layout assertion.
     window.uiPage = again;
 };
